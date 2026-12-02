@@ -1,24 +1,39 @@
 # Projet Scoring PD — Clientèle Retail
 
-Construction d'un système complet de notation PD sur la clientèle Retail, de la segmentation amont au backtesting Out-of-Time (OOT) consolidé sur une échelle maître unifiée.
+Construction d'un système de notation PD sur la clientèle Retail : segmentation amont, risk differentiation par segment (préparation, discrétisation, modèle, grille de score, CHR), échelle maître commune et application Out-of-Time (OOT). Le calibrage (ch. 8) n'est pas traité : l'échelle maître repose sur le taux de défaut observé de chaque CHR.
 
-## Architecture harmonisée à la racine (`0` → `6`)
+## Pipeline (un notebook par étape, à exécuter dans l'ordre)
 
-| Étape | Commun | SA (`SA_mono_sans_eng` — Cheikna) | SB (`SB_mono_avec_eng` — Maxime) | SM (`SM_multi` — Anis) |
-|---|---|---|---|---|
-| **0. Segmentation** | `0 - Segmentation_exploration.ipynb` | — | — | — |
-| **0b. Stats desc.** | — | `0b - Stats_descriptives - Cheikna.ipynb` | `0b - Stats_descriptives - Maxime.ipynb` | `0b - Stats_descriptives - Anis.ipynb` |
-| **1. Prépa / Binning** | — | `1 - Differenciation + Calibration - Cheikna.ipynb` | `1 - Differenciation - Maxime.ipynb` | `1a - Preparation - Anis.ipynb`<br>`1b - Exploration - Anis.ipynb`<br>`1c - Discretisation - Anis.ipynb` |
-| **2. Modèle / Grille** | — | *(inclus dans 1)* | `2 - Modélisation_finale_SB - Maxime.ipynb` | `2a - Modélisation - Anis.ipynb`<br>`2b - Grille_score - Anis.ipynb` |
-| **3. CHR** | — | *(inclus dans 1)* | `3 - CHR - Maxime.ipynb` | `3 - CHR - Anis.ipynb` |
-| **4. Quantification** | — | *(inclus dans 1)* | `4 - Quantification - Maxime.ipynb` | `4 - Quantification - Anis.ipynb` |
-| **5. OOT par segment** | — | `5 - Application_OOT - Cheikna.ipynb` | `5 - Application_OOT - Maxime.ipynb` | `5 - Application_OOT - Anis.ipynb` |
-| **6. OOT commun** | `6 - Application_OOT_commune.ipynb` | — | — | — |
+Segmentation retenue (D4) : **SA** mono-détenus sans engagement (Cheikna), **SB** mono-détenus avec engagement (Maxime), **SM** multi-détenus (Anis). Chaque notebook contient une partie par segment ; chaque segment garde la méthode de son responsable.
 
-### Modules utilitaires & archives
-- `utils/` : modules partagés à la racine (utilisés par `0`, Cheikna, Maxime et la consolidation `6`, dont `echelle_maitre.py` et `consolidation.py`).
-- `Anis/` : dossier autonome d'Anis (`Anis/utils/`, `Anis/outputs/` et originaux dans `Anis/Segmentation_joint/`). Les notebooks `*- Anis.ipynb` à la racine chargent automatiquement `Anis/utils/` et `Anis/outputs/`.
-- `Maxime/` : archives de recherche de Maxime (dont `2 - Modélisation_SB.ipynb`).
+| Notebook | Contenu | Cours |
+|---|---|---|
+| `0 - Segmentation_exploration.ipynb` | périmètre, dossiers joints, segmentation (commun) | 1, 2.5 |
+| `1 - Stats_descriptives.ipynb` | statistiques descriptives SA / SB / SM | 2, 3 |
+| `2 - Preparation_Discretisation.ipynb` | préparation, analyse exploratoire, discrétisation (WOE / IV) | 2, 3, 4 |
+| `3 - Modelisation_Grille.ipynb` | régression logistique, modèle concurrent, grille PDO | 5, 6 |
+| `4 - CHR_Echelle_maitre.ipynb` | classes homogènes de risque, échelle maître commune | 7 |
+| `5 - Application_OOT.ipynb` | application de la chaîne figée sur l'OOT, portefeuille consolidé | 9 |
+
+Règles communes aux trois segments : découpage apprentissage / test par client, manquant gardé comme modalité, écart de risque d'au moins 30 % entre classes voisines **chaque mois** (discrétisation et CHR).
+
+## Modules `utils/`
+
+| Module | Rôle |
+|---|---|
+| `exploration.py`, `stats_descriptives.py`, `synthese.py` | qualité des données, liaisons, redondances, constats automatiques |
+| `segmentation.py` | candidats de segmentation, arbres, AFDM, test poolé / interactions, découpage train / test |
+| `feature_engineering.py` | variables créées (SA) et croisements par arbres |
+| `binning.py` | discrétisation, WOE / IV, stabilité |
+| `models.py` | logit, stepwise, modèles concurrents, métriques d'ordonnancement |
+| `scorecard.py` | grilles PDO et normalisée |
+| `chr.py` | construction et contrôles des CHR |
+| `echelle_maitre.py` | grades de l'échelle maître commune |
+| `consolidation.py` | application OOT des trois chaînes et backtesting portefeuille |
+
+Les fonctions propres à la méthode d'un segment portent un nom explicite quand une fonction homonyme existait déjà (`table_chr_ecarts`, `perte_information_points`, `bornes_chr_optbinning`, `grille_pdo_coefs`, `ajuster_logit_classes`, `stepwise_liaison_fusion` : méthode SM).
+
+Les travaux individuels d'origine (notebooks par personne, quantification, OOT par segment) sont archivés sur les branches `anis`, `cheikna`, `maxime` et dans l'historique de `main`.
 
 ## Installation & règles
 - **Environnement Python** :
