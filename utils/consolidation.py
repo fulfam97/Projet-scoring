@@ -1,17 +1,15 @@
 """
-Consolidation Out-of-Time (OOT) commune aux trois segments (SA, SB, SM) — sans MoC :
-- préparation unique du périmètre OOT (exclusions + dossiers joints + segmentation) ;
-- scoring autonome de chaque segment avec ses propres artefacts et utilitaires (sans collision d'imports) ;
-- harmonisation sur la PD calibrée / LRA (`pd_estimee`, sans MoC) et l'échelle maître unifiée (7.5) ;
+Application Out-of-Time (OOT) commune aux trois segments (SA, SB, SM) :
+- préparation unique du périmètre OOT (mêmes exclusions, unification des joints et segmentation qu'au notebook 0) ;
+- application de la chaîne figée de chaque segment (notebooks 2 à 4), sans rien réestimer ;
+- chaque CHR porte son taux de défaut observé en apprentissage (`taux_chr`), qui la rattache à l'échelle maître
+  commune (7.5) — le calibrage (ch. 8) n'est pas traité ;
 - backtesting portefeuille (discrimination, perte liée à l'échelle maître, homogénéité inter-segments,
-  discrimination résiduelle intra-grade et calibration globale).
+  discrimination résiduelle intra-grade).
 """
 from __future__ import annotations
 
 import json
-import os
-import sys
-from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -20,8 +18,7 @@ from scipy import stats
 from sklearn.metrics import average_precision_score, precision_recall_curve, roc_auc_score, roc_curve
 
 from utils import binning, exploration, scorecard
-from utils.backtesting import charger_base_brute
-from utils.echelle_maitre import BORNES_ECHELLE, affecter_grade, charger_echelle_segment, echelle_maitre
+from utils.echelle_maitre import affecter_grade, charger_echelle_segment, echelle_maitre
 from utils.segmentation import construire_candidats
 
 TRONQUES_JOINTS = {
@@ -32,38 +29,22 @@ MAX_SEUL_JOINTS = ("CODITDBDF_PAR", "CODITDBDF_PRO", "cod_axe_unite")
 
 COLONNES_COMMUNES = [
     "gdt", "datdelhis", "ddefaut_ndb", "segment",
-    "score", "pd_score", "chr", "pd_estimee", "grade",
+    "score", "pd_score", "chr", "taux_chr", "grade",
 ]
 
 
-# ---------------------------------------------------------------------------
-# Utilitaires d'isolation et conversions
-# ---------------------------------------------------------------------------
-
-@contextmanager
-def _avec_utils(racine: Path):
-    """Isole temporairement `sys.path` et `sys.modules['utils*']` sur `racine` pour éviter toute
-    collision entre `utils/` (racine) et `Anis/utils/` (SM)."""
-    racine_str = str(Path(racine).resolve())
-    saved_path = list(sys.path)
-    saved_mods = {k: sys.modules.pop(k) for k in list(sys.modules) if k == "utils" or k.startswith("utils.")}
-    sys.path.insert(0, racine_str)
-    try:
-        yield
-    finally:
-        for k in list(sys.modules):
-            if k == "utils" or k.startswith("utils."):
-                sys.modules.pop(k, None)
-        sys.modules.update(saved_mods)
-        sys.path[:] = saved_path
+def _requis(chemin: Path) -> Path:
+    if not chemin.exists():
+        raise FileNotFoundError(f"{chemin} introuvable : exécuter d'abord les notebooks 2 à 4.")
+    return chemin
 
 
-def _trouver(root: Path, *candidats: str) -> Path:
-    for rel in candidats:
-        p = root / rel
-        if p.exists():
-            return p
-    raise FileNotFoundError(f"Aucun des fichiers attendus trouvé sous {root.resolve()} : {candidats}")
+def _taux_chr(segment: str, root: Path) -> dict[int, float]:
+    """Taux de défaut observé en apprentissage de chaque CHR du segment (export de l'échelle maître, notebook 4)."""
+    em = charger_echelle_segment(segment, root / "outputs/echelle_maitre")
+    if em is None:
+        raise FileNotFoundError(f"échelle maître du segment {segment} introuvable : exécuter d'abord le notebook 4.")
+    return dict(zip(em["chr"].to_list(), em["taux_defaut"].to_list()))
 
 
 def score_pdo_vers_pd(score, score_ref: float = 600, odds_ref: float = 50, pdo: float = 20) -> np.ndarray:
@@ -77,10 +58,35 @@ def score_pdo_vers_pd(score, score_ref: float = 600, odds_ref: float = 50, pdo: 
 # Préparation unique de la base OOT (périmètre + dossiers joints + segments)
 # ---------------------------------------------------------------------------
 
+def charger_base_brute(source: str | Path, cache: str | Path | None = None,
+                       date: str = "datdelhis") -> pl.DataFrame:
+    """Charge une base brute (.parquet, .sas7bdat ou .sas7bdat.gz) avec cache parquet optionnel,
+    convertit NaN -> null et normalise la colonne date au format pl.Date (comme au notebook 0)."""
+    source = Path(source)
+    if cache is not None and Path(cache).exists():
+        df = pl.read_parquet(cache)
+    elif source.suffix == ".parquet":
+        df = pl.read_parquet(source)
+    else:
+        import pandas as pd
+
+        df = pl.from_pandas(pd.read_sas(source, encoding="latin1"))
+        if cache is not None:
+            Path(cache).parent.mkdir(parents=True, exist_ok=True)
+            df.write_parquet(cache)
+
+    df = exploration.nan_to_null(df)
+    if date in df.columns and df.schema[date] != pl.Date:
+        df = df.with_columns(
+            pl.date(pl.col(date).cast(pl.Int32) // 100, pl.col(date).cast(pl.Int32) % 100, 1).alias(date)
+        )
+    return df
+
+
 def charger_et_segmenter_oot(source: Path, cache: Path, target: str = "ddefaut_ndb",
                              date_col: str = "datdelhis", root: Path = Path(".")) -> tuple[pl.DataFrame, dict]:
-    """Charge l'OOT brute une seule fois, applique le périmètre commun (NBJ_ARR_SS < 90, âge >= 18 ans),
-    unifie les dossiers joints (avec _min/_max pour SM) et affecte les 3 segments SA / SB / SM."""
+    """Charge l'OOT brute une seule fois, applique le périmètre du notebook 0 (NBJ_ARR_SS < 90, âge >= 18 ans),
+    unifie les dossiers joints comme au notebook 0 et affecte les 3 segments SA / SB / SM (D4)."""
     brute = charger_base_brute(source, cache=cache, date=date_col)
     age_cols = [c for c in ("AGE_PP_EN_MOIS", "AGE_PP_EN_MOIS_med") if c in brute.columns]
     age_ans = pl.coalesce(age_cols) / 12
@@ -88,9 +94,7 @@ def charger_et_segmenter_oot(source: Path, cache: Path, target: str = "ddefaut_n
         "défaut à date (NBJ_ARR_SS >= 90)": pl.col("NBJ_ARR_SS") >= 90,
         "mineurs (< 18 ans)": age_ans < 18,
     }, target)
-    perim, rapport_joints = exploration.unifier_joints(
-        perim, TRONQUES_JOINTS, max_seul=MAX_SEUL_JOINTS, garder_min_max=True
-    )
+    perim, rapport_joints = exploration.unifier_joints(perim, TRONQUES_JOINTS, max_seul=MAX_SEUL_JOINTS)
     cand = construire_candidats(perim).with_columns(
         segment_lib=pl.when(pl.col("nb_tiers") > 1).then(pl.lit("SM_multi"))
         .when(pl.col("has_engagement") == 0).then(pl.lit("SA_mono_sans_eng"))
@@ -107,7 +111,7 @@ def charger_et_segmenter_oot(source: Path, cache: Path, target: str = "ddefaut_n
 
 
 # ---------------------------------------------------------------------------
-# Scoring autonome de chaque segment (SA, SB, SM) -> format commun (sans MoC)
+# Scoring de chaque segment (SA, SB, SM) -> format commun
 # ---------------------------------------------------------------------------
 
 def _standardiser(df: pl.DataFrame, segment: str, id_col: str, date_col: str, target: str) -> pl.DataFrame:
@@ -119,14 +123,73 @@ def _standardiser(df: pl.DataFrame, segment: str, id_col: str, date_col: str, ta
         pl.col("score").cast(pl.Float64),
         pl.col("pd_score").cast(pl.Float64),
         pl.col("chr").cast(pl.Int64),
-        pl.col("pd_estimee").cast(pl.Float64),
-        pl.Series("grade", affecter_grade(df["pd_estimee"].to_numpy())).cast(pl.Int64),
+        pl.col("taux_chr").cast(pl.Float64),
+        pl.Series("grade", affecter_grade(df["taux_chr"].to_numpy())).cast(pl.Int64),
     )
+
+
+def scorer_segment_sa(oot_cand: pl.DataFrame, root: Path = Path("."),
+                      id_col: str = "gdt", date_col: str = "datdelhis", target: str = "ddefaut_ndb") -> pl.DataFrame:
+    """Applique la chaîne figée du segment SA (Cheikna, notebooks 2 à 4) sur SA_mono_sans_eng : mêmes corrections
+    et mêmes variables créées qu'en développement, arbres des croisements figés, règles de découpage, grille PDO
+    (points arrondis), probabilité du modèle (`pd_score`) et règle des CHR."""
+    import joblib
+
+    from utils import feature_engineering as fe
+
+    sorties = root / "outputs/scorecard/SA_mono_sans_engagement"
+    etat4 = json.loads(_requis(sorties / "etat_chapitre4.json").read_text(encoding="utf-8"))
+    etat6 = json.loads(_requis(sorties / "etat_chapitre6.json").read_text(encoding="utf-8"))
+    regles = binning.charger_regles(_requis(sorties / "regles_binning.json"))
+    arbres = joblib.load(_requis(sorties / "arbres_interactions.joblib"))
+    grille = pl.read_csv(_requis(sorties / "grille_score.csv"), schema_overrides={"variable": pl.String, "classe": pl.String})
+    chr_sa = binning.charger_regles(_requis(sorties / "regle_chr_SA.json"))
+    taux = _taux_chr("SA", root)
+
+    # Mêmes colonnes et mêmes types que la base de développement du segment (notebook 0)
+    oot = oot_cand.filter(pl.col("segment_lib") == "SA_mono_sans_eng")
+    schema_dev = pl.read_parquet_schema(
+        _requis(root / "data/segments/mono_sans_engagement/base_mono_sans_engagement.parquet"))
+    oot = oot.with_columns([pl.lit(None).alias(c) for c in schema_dev if c not in oot.columns])
+    oot = oot.select([pl.col(c).cast(t, strict=False) for c, t in schema_dev.items()])
+
+    # Mêmes corrections qu'au notebook 2 (SA, partie 0)
+    oot = exploration.nan_to_null(oot)
+    oot = oot.with_columns([pl.when(pl.col(c).is_in(["NaN", "nan", ""])).then(None).otherwise(pl.col(c)).alias(c)
+                            for c, t in oot.schema.items() if t == pl.String])
+    oot = oot.with_columns([pl.col(c).cast(pl.Int64, strict=False).cast(pl.String)
+                            for c in etat4["COLONNES_CATEGORIELLES_NUMERIQUES"] if c in oot.columns])
+    oot = oot.with_columns(fe.en_date(oot, date_col).alias(etat4["DATE_OBS"]))
+
+    # Variables créées (2.4) et croisements par arbres figés sur le train
+    oot = fe.creer_variables(oot, etat4["DATE_OBS"], etat4["COLS_THIN_FILE"])
+    for nom, paire in etat4["INTERACTIONS"].items():
+        oot = fe.appliquer_interaction_arbre(oot, arbres[nom], list(paire), nom)
+
+    # Grille PDO (classe inconnue : points de la classe de référence) et probabilité du modèle (référence : 0)
+    coefs = etat6["coefficients"]
+    score = np.zeros(oot.height)
+    logit = np.full(oot.height, coefs["const"])
+    for v in etat6["VARS_FINALES"]:
+        classe = binning.appliquer_regle(oot, v, regles[v])["classe"]
+        g = grille.filter(pl.col("variable") == v)
+        points = dict(zip(g["classe"].to_list(), g["points_pdo"].cast(pl.Float64).to_list()))
+        reference = etat6["modalites"][v][0]
+        score += classe.replace_strict(points, default=points[reference], return_dtype=pl.Float64).to_numpy()
+        betas = {k: float(coefs.get(f"{v} = {k}", 0.0)) for k in etat6["modalites"][v]}
+        logit += classe.replace_strict(betas, default=0.0, return_dtype=pl.Float64).to_numpy()
+
+    classe_chr = binning.appliquer_regle(pl.DataFrame({"score": score}), "score", chr_sa["chr"])["classe"]
+    num_chr = classe_chr.replace_strict(chr_sa["noms"], return_dtype=pl.String).str.extract(r"(\d+)").cast(pl.Int64)
+    res = oot.with_columns(
+        score=pl.Series(score), pd_score=pl.Series(1 / (1 + np.exp(-logit))), chr=num_chr,
+    ).with_columns(taux_chr=pl.col("chr").replace_strict(taux, return_dtype=pl.Float64))
+    return _standardiser(res, "SA", id_col, date_col, target)
 
 
 def scorer_segment_sb(oot_cand: pl.DataFrame, root: Path = Path("."),
                       id_col: str = "gdt", date_col: str = "datdelhis", target: str = "ddefaut_ndb") -> pl.DataFrame:
-    """Applique la chaîne finale du segment SB (Maxime) sur SB_mono_avec_eng (sans MoC)."""
+    """Applique la chaîne figée du segment SB (Maxime, notebooks 2 à 4) sur SB_mono_avec_eng."""
     oot_sb = oot_cand.filter(pl.col("segment_lib") == "SB_mono_avec_eng")
 
     if "CODACVPRO_modif" in oot_sb.columns:
@@ -147,20 +210,10 @@ def scorer_segment_sb(oot_cand: pl.DataFrame, root: Path = Path("."),
     oot_sb = exploration.variables_arrieres(oot_sb)
     oot_sb = exploration.taux_utilisation_decouvert(oot_sb)
 
-    regles_modele = binning.charger_regles(
-        _trouver(root, "outputs/scorecard/regles_modele_SB.json", "Maxime/outputs/scorecard/regles_modele_SB.json")
-    )
-    grille = pl.read_excel(
-        _trouver(root, "outputs/scorecard/grille_SB.xlsx", "Maxime/outputs/scorecard/grille_SB.xlsx"),
-        sheet_name="SB_Grille",
-    )
-    regle_chr = binning.charger_regles(
-        _trouver(root, "outputs/chr/regle_chr_SB.json", "Maxime/outputs/chr/regle_chr_SB.json")
-    )["chr"]
-    chr_ref = pl.read_excel(
-        _trouver(root, "outputs/chr/chr_SB.xlsx", "Maxime/outputs/chr/chr_SB.xlsx"),
-        sheet_name="SB_CHR_train",
-    )
+    regles_modele = binning.charger_regles(_requis(root / "outputs/scorecard/regles_modele_SB.json"))
+    grille = pl.read_excel(_requis(root / "outputs/scorecard/grille_SB.xlsx"), sheet_name="SB_Grille")
+    regle_chr = binning.charger_regles(_requis(root / "outputs/chr/regle_chr_SB.json"))["chr"]
+    chr_ref = pl.read_excel(_requis(root / "outputs/chr/chr_SB.xlsx"), sheet_name="SB_CHR_train")
     numeros_chr = dict(zip(chr_ref["intervalle_score"], chr_ref["chr"]))
     score = scorecard.appliquer_grille(oot_sb, grille, regles_modele)
     pd_score = pl.Series("pd_score", scorecard.score_vers_pd(score, 600, 50, 20))
@@ -168,21 +221,13 @@ def scorer_segment_sb(oot_cand: pl.DataFrame, root: Path = Path("."),
     dec = binning.appliquer_regle(res, "score", regle_chr)
     res = res.with_columns(chr=dec["classe"].replace_strict(numeros_chr, return_dtype=pl.Int64))
 
-    em_sb = charger_echelle_segment("SB", root / "outputs/echelle_maitre")
-    if em_sb is not None:
-        pd_seg = em_sb.select("chr", pl.col("taux_defaut").alias("pd_estimee"))
-    else:
-        pd_finales = pl.read_parquet(
-            _trouver(root, "outputs/quantification/pd_finales.parquet", "Maxime/outputs/quantification/pd_finales.parquet")
-        )
-        pd_seg = pd_finales.filter(pl.col("segment") == "SB").select("chr", "pd_estimee")
-    res = res.join(pd_seg, on="chr", how="left")
+    res = res.with_columns(taux_chr=pl.col("chr").replace_strict(_taux_chr("SB", root), return_dtype=pl.Float64))
     return _standardiser(res, "SB", id_col, date_col, target)
 
 
 def _harmoniser_modalites(df: pl.DataFrame, modalites_ref: dict[str, list[str]]) -> pl.DataFrame:
     """Recode les modalités qualitatives ne différant d'une modalité vue en apprentissage que par la casse
-    ou des espaces en bordure (identique à Anis/utils/oot.harmoniser_modalites, sans dépendance seaborn)."""
+    ou des espaces en bordure (comme lors de la préparation de SM.2)."""
     exprs = []
     for v, ref in modalites_ref.items():
         if v not in df.columns:
@@ -197,112 +242,31 @@ def _harmoniser_modalites(df: pl.DataFrame, modalites_ref: dict[str, list[str]])
 
 def scorer_segment_sm(oot_cand: pl.DataFrame, root: Path = Path("."), version: str = "_v2",
                       id_col: str = "gdt", date_col: str = "datdelhis", target: str = "ddefaut_ndb") -> pl.DataFrame:
-    """Applique la chaîne finale du segment SM comptes joints (Anis) sur SM_multi (PD LRA sans MoC)."""
+    """Applique la chaîne figée du segment SM comptes joints (Anis, notebooks 2 à 4) sur SM_multi : découpages
+    (SM.4), fusions et grille PDO (SM.5, SM.6), bornes des CHR (SM.7)."""
+    from utils.chr import affecter_chr
+
     oot_sm = oot_cand.filter(pl.col("segment_lib") == "SM_multi")
-    anis_dir = root / "Anis"
-    decoupages = json.loads((anis_dir / "outputs/binning/decoupages_joint.json").read_text(encoding="utf-8"))
-    g = json.loads((anis_dir / f"outputs/scorecard/grille_joint{version}.json").read_text(encoding="utf-8"))
-    bornes = json.loads((anis_dir / f"outputs/chr/chr_joint{version}.json").read_text(encoding="utf-8"))["bornes_points"]
-    em_sm = charger_echelle_segment("SM", root / "outputs/echelle_maitre")
-    if em_sm is not None:
-        pd_ref = dict(zip(em_sm["chr"].to_list(), em_sm["taux_defaut"].to_list()))
-    else:
-        calib = json.loads((anis_dir / f"outputs/calibrage/calibrage_joint{version}.json").read_text(encoding="utf-8"))
-        pd_ref = {int(k): float(v["pd_calibree"]) for k, v in calib["pd"].items()}
+    decoupages = json.loads(_requis(root / "outputs/binning/decoupages_joint.json").read_text(encoding="utf-8"))
+    g = json.loads(_requis(root / f"outputs/scorecard/grille_joint{version}.json").read_text(encoding="utf-8"))
+    bornes = json.loads(_requis(root / f"outputs/chr/chr_joint{version}.json").read_text(encoding="utf-8"))["bornes_points"]
+    taux = _taux_chr("SM", root)
     vars_m = g["variables"]
     quali = [v for v in vars_m if decoupages[v]["nature"] == "qualitative"]
     grille = pl.DataFrame(g["grille_pdo"])
 
     oot_sm = _harmoniser_modalites(oot_sm, {v: list(decoupages[v]["modalites"]) for v in quali})
-    with _avec_utils(anis_dir):
-        from utils.chr import affecter_chr
-        from utils.scorecard import scorer_nouvelle_base
-
-        scored = scorer_nouvelle_base(oot_sm, decoupages, g["fusions"], grille, quali, "score")
-        chr_arr = affecter_chr(scored["score"], bornes)
-        res = scored.with_columns(
-            pd_score=pl.Series(score_pdo_vers_pd(scored["score"])),
-            chr=pl.Series(chr_arr).cast(pl.Int64),
-            pd_estimee=pl.Series([pd_ref[int(k)] for k in chr_arr]),
-        )
+    scored = scorecard.scorer_nouvelle_base(oot_sm, decoupages, g["fusions"], grille, quali, "score")
+    chr_arr = affecter_chr(scored["score"], bornes)
+    res = scored.with_columns(
+        pd_score=pl.Series(score_pdo_vers_pd(scored["score"])),
+        chr=pl.Series(chr_arr).cast(pl.Int64),
+    ).with_columns(taux_chr=pl.col("chr").replace_strict(taux, return_dtype=pl.Float64))
     return _standardiser(res, "SM", id_col, date_col, target)
 
 
-def scorer_segment_sa(oot_cand: pl.DataFrame, root: Path = Path("."),
-                      base_dev_sa: Path = Path("data/segments/mono_sans_engagement/base_mono_sans_engagement.parquet"),
-                      cache_sa: Path | None = Path("data/processed/base_oot_score_SA.parquet"),
-                      recalculer: bool = False,
-                      id_col: str = "gdt", date_col: str = "datdelhis", target: str = "ddefaut_ndb") -> pl.DataFrame:
-    """Applique la chaîne finale du segment SA mono sans engagement (Cheikna) sur SA_mono_sans_eng
-    (PD LRA sans MoC), avec cache parquet optionnel pour éviter de réexécuter son développement."""
-    oot_sa = oot_cand.filter(pl.col("segment_lib") == "SA_mono_sans_eng")
-    if cache_sa is not None and not recalculer and (root / cache_sa).exists():
-        cached = pl.read_parquet(root / cache_sa)
-        if cached.height == oot_sa.height and set(COLONNES_COMMUNES) <= set(cached.columns):
-            return cached.select(COLONNES_COMMUNES)
-
-    import matplotlib.pyplot as plt
-    from IPython.utils.capture import capture_output
-    from utils import feature_engineering as fe
-
-    schema_dev = pl.read_parquet_schema(root / base_dev_sa)
-    absentes = [c for c in schema_dev if c not in oot_sa.columns]
-    oot_sa = oot_sa.with_columns([pl.lit(None).alias(c) for c in absentes])
-    oot_sa = oot_sa.select([pl.col(c).cast(t, strict=False) for c, t in schema_dev.items()])
-
-    nb_path = _trouver(
-        root,
-        "1 - Differenciation + Calibration - Cheikna.ipynb",
-        "1 - Differenciation + Calibration - Cheikna .ipynb",
-        "Analyse_Mono_Sans_Engagement_decoupe.ipynb",
-    )
-    ns: dict = {"__name__": "__main__"}
-    os.environ["SCORING_BASE"] = str(root / base_dev_sa)
-    cellules = json.loads(nb_path.read_text(encoding="utf-8"))["cells"]
-    with capture_output():
-        for k, cel in enumerate(cellules):
-            if cel["cell_type"] == "code":
-                exec(compile("".join(cel["source"]), f"{nb_path} [cellule {k}]", "exec"), ns)
-                plt.close("all")
-
-    oot_sa = exploration.nan_to_null(oot_sa)
-    for c, t in oot_sa.schema.items():
-        if t == pl.String:
-            oot_sa = oot_sa.with_columns(
-                pl.when(pl.col(c).is_in(["NaN", "nan", ""])).then(None).otherwise(pl.col(c)).alias(c)
-            )
-    for c in ns["COLONNES_CATEGORIELLES_NUMERIQUES"]:
-        if c in oot_sa.columns:
-            oot_sa = oot_sa.with_columns(pl.col(c).cast(pl.Int64, strict=False).cast(pl.String))
-    oot_sa = oot_sa.with_columns(fe.en_date(oot_sa, date_col).alias(ns["DATE_OBS"]))
-    oot_sa = ns["creer_variables"](oot_sa)
-    for nom, paire in ns["INTERACTIONS"].items():
-        oot_sa = fe.appliquer_interaction_arbre(oot_sa, ns["ARBRES"][nom], list(paire), nom)
-
-    score_pdo = ns["score_grille"](oot_sa, "points_pdo")
-    pd_lr = ns["predire"](ns["res_final"], oot_sa, ns["VARS_FINALES"])
-    oot_s = oot_sa.with_columns(pl.Series(ns["SCORE"], score_pdo), pl.Series("pd_score", pd_lr))
-    oot_s = ns["ajouter_chr"](oot_s)
-
-    em_sa = charger_echelle_segment("SA", root / "outputs/echelle_maitre")
-    res = oot_s.with_columns(
-        pl.col(ns["SCORE"]).alias("score"),
-        pl.col("CHR").str.extract(r"(\d+)").cast(pl.Int64).alias("chr"),
-    )
-    if em_sa is not None:
-        pd_ref = dict(zip(em_sa["chr"].to_list(), em_sa["taux_defaut"].to_list()))
-        res = res.with_columns(pd_estimee=pl.col("chr").replace_strict(pd_ref, return_dtype=pl.Float64))
-    else:
-        res = res.with_columns(pd_estimee=pl.col("CHR").replace_strict(ns["pd_lra"], return_dtype=pl.Float64))
-    out = _standardiser(res, "SA", id_col, date_col, target)
-    if cache_sa is not None:
-        (root / cache_sa).parent.mkdir(parents=True, exist_ok=True)
-        out.write_parquet(root / cache_sa)
-    return out
-
-
 # ---------------------------------------------------------------------------
-# Métriques portefeuille, échelle maître, homogénéité inter-segments, calibration
+# Métriques portefeuille, échelle maître, homogénéité inter-segments
 # ---------------------------------------------------------------------------
 
 def _wilson(d, n, z: float = 1.96):
@@ -331,7 +295,7 @@ def _metriques_score(y, s) -> dict:
 def synthese_discrimination_portefeuille(df: pl.DataFrame, target: str = "ddefaut_ndb") -> pl.DataFrame:
     """Discrimination OOT par segment (SA, SB, SM) et sur le portefeuille consolidé, pour 3 niveaux :
     - `pd_score` (score continu) ;
-    - `pd_estimee` (CHR calibrées, sans MoC) ;
+    - `taux_chr` (CHR : taux de défaut de la classe en apprentissage) ;
     - `grade` (échelle maître unifiée)."""
     lignes = []
     groupes = [(s, df.filter(pl.col("segment") == s)) for s in sorted(df["segment"].unique().to_list())]
@@ -339,7 +303,7 @@ def synthese_discrimination_portefeuille(df: pl.DataFrame, target: str = "ddefau
     for nom_seg, sub in groupes:
         y = sub[target].to_numpy()
         for niveau, col in (("1. Score continu (pd_score)", "pd_score"),
-                            ("2. CHR calibrée (pd_estimee)", "pd_estimee"),
+                            ("2. CHR (taux_chr)", "taux_chr"),
                             ("3. Échelle maître (grade)", "grade")):
             m = _metriques_score(y, sub[col].to_numpy())
             lignes.append({"segment": nom_seg, "niveau": niveau, **m})
@@ -347,11 +311,11 @@ def synthese_discrimination_portefeuille(df: pl.DataFrame, target: str = "ddefau
 
 
 def cascade_echelle_maitre(df: pl.DataFrame, target: str = "ddefaut_ndb") -> pl.DataFrame:
-    """Perte d'information du portefeuille consolidé entre score continu, CHR calibrées et échelle maître."""
+    """Perte d'information du portefeuille consolidé entre score continu, CHR et échelle maître."""
     y = df[target].to_numpy()
     etapes = [
         ("0. Score continu (pd_score)", df["pd_score"].to_numpy()),
-        ("1. CHR calibrée (pd_estimee)", df["pd_estimee"].to_numpy()),
+        ("1. CHR (taux_chr)", df["taux_chr"].to_numpy()),
         ("2. Échelle maître (grade)", df["grade"].to_numpy()),
     ]
     lignes = [{"etape": i, "modele": nom, **_metriques_score(y, s)} for i, (nom, s) in enumerate(etapes)]
@@ -368,13 +332,13 @@ def cascade_echelle_maitre(df: pl.DataFrame, target: str = "ddefaut_ndb") -> pl.
 
 
 def table_echelle_maitre_oot(df: pl.DataFrame, target: str = "ddefaut_ndb") -> pl.DataFrame:
-    """Performance et calibration de l'échelle maître unifiée sur l'OOT (par grade 1..11, sans MoC)."""
+    """Taux de défaut observés par grade de l'échelle maître unifiée sur l'OOT (grades 1..11)."""
     em = echelle_maitre()
     agg = (
         df.group_by("grade")
         .agg(
             n=pl.len(), n_defaut=pl.col(target).sum(), taux_observe=pl.col(target).mean(),
-            pd_estimee_moy=pl.col("pd_estimee").mean(),
+            taux_chr_moy=pl.col("taux_chr").mean(),
             n_SA=(pl.col("segment") == "SA").sum(),
             n_SB=(pl.col("segment") == "SB").sum(),
             n_SM=(pl.col("segment") == "SM").sum(),
@@ -387,10 +351,9 @@ def table_echelle_maitre_oot(df: pl.DataFrame, target: str = "ddefaut_ndb") -> p
     return t.with_columns(
         part_population=pl.col("n") / pl.col("n").sum(),
         ic_bas=pl.Series(bas), ic_haut=pl.Series(haut),
-        p_jeffreys=pl.Series(stats.beta.cdf(t["pd_estimee_moy"].to_numpy(), d + 0.5, n - d + 0.5)),
     ).select(
         "grade", "pd_min", "pd_max", "n", "part_population", "n_SA", "n_SB", "n_SM",
-        "n_defaut", "taux_observe", "ic_bas", "ic_haut", "pd_estimee_moy", "p_jeffreys",
+        "n_defaut", "taux_observe", "ic_bas", "ic_haut", "taux_chr_moy",
     )
 
 
@@ -446,7 +409,7 @@ def homogeneite_inter_segments(df: pl.DataFrame, target: str = "ddefaut_ndb",
     detail = (
         df.group_by("grade", "segment")
         .agg(n=pl.len(), n_defaut=pl.col(target).sum(), taux_defaut=pl.col(target).mean(),
-             pd_estimee_moy=pl.col("pd_estimee").mean())
+             taux_chr_moy=pl.col("taux_chr").mean())
         .sort("grade", "segment")
     )
     lignes = []
@@ -465,29 +428,6 @@ def homogeneite_inter_segments(df: pl.DataFrame, target: str = "ddefaut_ndb",
             "h_cohen_max": h, "p_chi2": p_val,
         })
     return detail, pl.DataFrame(lignes)
-
-
-def calibration_portefeuille(df: pl.DataFrame, target: str = "ddefaut_ndb") -> pl.DataFrame:
-    """Synthèse de calibration OOT (observés vs attendus, Brier & décomposition de Murphy sur les couples
-    (segment, chr)) sur `pd_estimee` (sans MoC), par segment et sur le portefeuille consolidé."""
-    lignes = []
-    groupes = [(s, df.filter(pl.col("segment") == s)) for s in sorted(df["segment"].unique().to_list())]
-    groupes.append(("PORTEFEUILLE", df))
-    for nom, sub in groupes:
-        y = sub[target].to_numpy().astype(float)
-        p = sub["pd_estimee"].to_numpy().astype(float)
-        o, N = float(y.mean()), sub.height
-        g = sub.group_by("segment", "chr").agg(n=pl.len(), pk=pl.col("pd_estimee").mean(), ok=pl.col(target).mean())
-        fiab = float((g["n"] * (g["pk"] - g["ok"]) ** 2).sum() / N)
-        reso = float((g["n"] * (g["ok"] - o) ** 2).sum() / N)
-        lignes.append({
-            "segment": nom, "n": N, "observes": int(y.sum()),
-            "attendus": float(p.sum()), "taux_observe": o, "pd_moyenne": float(p.mean()),
-            "ratio_obs_pred": float(o / p.mean()) if p.mean() > 0 else float("nan"),
-            "brier": float(np.mean((p - y) ** 2)), "fiabilite": fiab, "resolution": reso,
-            "incertitude": float(o * (1 - o)),
-        })
-    return pl.DataFrame(lignes)
 
 
 def plot_roc_pr_portefeuille(df: pl.DataFrame, target: str = "ddefaut_ndb", col: str = "pd_score"):
