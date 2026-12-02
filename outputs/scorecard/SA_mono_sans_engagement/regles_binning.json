@@ -301,12 +301,6 @@
     "missing": null,
     "methode": "quantiles"
   },
-  "cod_axe_unite": {
-    "type": "num",
-    "bornes": [],
-    "missing": null,
-    "methode": "modalites"
-  },
   "RATIO_DEBIT_CREDIT_12M": {
     "type": "num",
     "bornes": [],
@@ -427,6 +421,19 @@
       "G2",
       "G3",
       "G4"
+    ],
+    "missing": null,
+    "methode": "modalites"
+  },
+  "cod_axe_unite": {
+    "type": "quali",
+    "groupes": {
+      "1": "G1",
+      "2": "G1",
+      "3": "G1"
+    },
+    "ordre": [
+      "G1"
     ],
     "missing": null,
     "methode": "modalites"

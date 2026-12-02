@@ -1,0 +1,117 @@
+{
+ "VARS_MODELE": [
+  "MINSOLDE_PAR",
+  "INTER_2",
+  "RECENCE_SAIN_MOIS",
+  "RECENCE_ARR_MOIS",
+  "NB_FENETRES_DFO_48M",
+  "CRTAD_AG_NBJDE_BB",
+  "CAUSE_SAIN_M0",
+  "ENCOURS_PAR",
+  "CODACVPRO_modif",
+  "NBJ_ARR_SS_max_Mm4_Mm6",
+  "solde_debiteur",
+  "solde_DAV_moyen",
+  "PART_VIE_CLIENT",
+  "ANCIENNETE_modif",
+  "SOLDE_PENTE_3T",
+  "SOLDE_VOLATILITE_5T",
+  "AGE_PP_EN_MOIS",
+  "NBJ_ARR_SS_max_Mm10_Mm12",
+  "SOLDE_EVOLUTION_T_vs_T4",
+  "RATIO_ECR",
+  "SOLDE_RATIO_T_vs_HIST",
+  "SOLDE_PENTE_5T",
+  "RATIO_DEBIT_CREDIT_12M"
+ ],
+ "VARS_QUANTI_31": [
+  "RECENCE_SAIN_MOIS",
+  "CRTAD_AG_NBJDE_BA",
+  "solde_DAV_moyen",
+  "MINSOLDE_PAR",
+  "ENCOURS_PAR",
+  "CRTAD_AG_NBJDE_BB",
+  "SOLDE_RATIO_T_vs_HIST",
+  "RATIO_ECR",
+  "ANCIENNETE_modif",
+  "SOLDE_VOLATILITE_5T",
+  "SOLDE_EVOLUTION_T_vs_T4",
+  "NBJ_ARR_SS_max_Mm25_Mm36",
+  "RECENCE_ARR_MOIS",
+  "NB_FENETRES_ARR_48M",
+  "PART_VIE_CLIENT",
+  "RATIO_SOLDE_MOYEN_SUR_EPARGNE",
+  "NBJ_ARR_SS_max_Mm37_Mm48",
+  "SOLDE_PENTE_5T",
+  "PART_EPARGNE_DANS_AVOIRS",
+  "SOLDE_PENTE_3T",
+  "NBJ_ARR_SS_max_Mm19_Mm24",
+  "RATIO_NBJDEB_NONAUTO_SUR_NBJDEB",
+  "NB_FENETRES_DFO_48M",
+  "RATIO_LITIGES_vs_AVOIRS",
+  "RATIO_MOUV_AFF_SUR_EPARGNE",
+  "AGE_PP_EN_MOIS",
+  "TOP_HISTO_DEFAUT",
+  "NBJ_ARR_SS_max_Mm10_Mm12",
+  "Dfo_max_Mm7_Mm9",
+  "CRTAD_AG_NBECR_B",
+  "Dfo_max_Mm4_Mm6",
+  "Dfo_max_Mm10_Mm12",
+  "TOP_SOLDE_MIN_NEGATIF",
+  "Dfo_max_Mm19_Mm24",
+  "NBJ_ARR_SS_max_Mm4_Mm6",
+  "DUREE_DFO_MOIS",
+  "CRTAD_AG_MVTAFF_IND_0010",
+  "Dfo_max_Mm25_Mm36",
+  "Dfo_max_Mm37_Mm48",
+  "TOP_COMPTE_INACTIF",
+  "NBJ_ARR_SS_max_Mm1_Mm3",
+  "CRTAD_IND_0205",
+  "RATIO_DEBIT_CREDIT_12M",
+  "CRTPI_IND_0036",
+  "nb_crt_distincts",
+  "nb_produits_distincts",
+  "CRTAR_IND_0036",
+  "solde_debiteur"
+ ],
+ "NON_MONOTONES": [],
+ "INTERACTIONS": {
+  "INTER_1": [
+   "RECENCE_SAIN_MOIS",
+   "anciennete_jour_sain_M0"
+  ],
+  "INTER_2": [
+   "RECENCE_SAIN_MOIS",
+   "CRTAD_AG_NBJDE_BA"
+  ],
+  "INTER_3": [
+   "RECENCE_SAIN_MOIS",
+   "PART_JOURS_DEBITEURS_15M"
+  ],
+  "INTER_4": [
+   "RECENCE_SAIN_MOIS",
+   "solde_DAV_moyen"
+  ],
+  "INTER_5": [
+   "anciennete_jour_sain_M0",
+   "CRTAD_AG_NBJDE_BA"
+  ],
+  "INTER_6": [
+   "anciennete_jour_sain_M0",
+   "PART_JOURS_DEBITEURS_15M"
+  ]
+ },
+ "COLS_THIN_FILE": [
+  "AGE_PP_EN_MOIS",
+  "ANCIENNETE_modif",
+  "CODACVPRO_modif",
+  "ENCOURS_PAR",
+  "CRTAD_IND_0042",
+  "solde_DAV_moyen"
+ ],
+ "COLONNES_CATEGORIELLES_NUMERIQUES": [
+  "CODACVPRO_modif",
+  "cod_axe_unite"
+ ],
+ "DATE_OBS": "date_obs"
+}
