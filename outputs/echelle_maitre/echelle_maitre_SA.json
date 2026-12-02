@@ -1,0 +1,62 @@
+{
+  "segment": "SA",
+  "source": "taux de défaut observé par CHR sur l'apprentissage (échelle maître directe, sans calibration ch. 8)",
+  "bornes_echelle": [
+    0.0005,
+    0.001,
+    0.002,
+    0.004,
+    0.008,
+    0.016,
+    0.032,
+    0.064,
+    0.128,
+    0.256
+  ],
+  "classes": [
+    {
+      "segment": "SA",
+      "chr": 1,
+      "intervalle_score": "CHR 1",
+      "n": 39987,
+      "n_defaut": 36,
+      "taux_defaut": 0.0009002925950934053,
+      "grade": 2,
+      "pd_min": 0.0005,
+      "pd_max": 0.001
+    },
+    {
+      "segment": "SA",
+      "chr": 2,
+      "intervalle_score": "CHR 2",
+      "n": 9679,
+      "n_defaut": 47,
+      "taux_defaut": 0.004855873540655026,
+      "grade": 5,
+      "pd_min": 0.004,
+      "pd_max": 0.008
+    },
+    {
+      "segment": "SA",
+      "chr": 3,
+      "intervalle_score": "CHR 3",
+      "n": 9505,
+      "n_defaut": 116,
+      "taux_defaut": 0.012204103103629668,
+      "grade": 6,
+      "pd_min": 0.008,
+      "pd_max": 0.016
+    },
+    {
+      "segment": "SA",
+      "chr": 4,
+      "intervalle_score": "CHR 4",
+      "n": 3308,
+      "n_defaut": 160,
+      "taux_defaut": 0.04836759371221282,
+      "grade": 8,
+      "pd_min": 0.032,
+      "pd_max": 0.064
+    }
+  ]
+}

@@ -21,7 +21,7 @@ from sklearn.metrics import average_precision_score, precision_recall_curve, roc
 
 from utils import binning, exploration, scorecard
 from utils.backtesting import charger_base_brute
-from utils.echelle_maitre import BORNES_ECHELLE, affecter_grade, echelle_maitre
+from utils.echelle_maitre import BORNES_ECHELLE, affecter_grade, charger_echelle_segment, echelle_maitre
 from utils.segmentation import construire_candidats
 
 TRONQUES_JOINTS = {
@@ -162,16 +162,20 @@ def scorer_segment_sb(oot_cand: pl.DataFrame, root: Path = Path("."),
         sheet_name="SB_CHR_train",
     )
     numeros_chr = dict(zip(chr_ref["intervalle_score"], chr_ref["chr"]))
-    pd_finales = pl.read_parquet(
-        _trouver(root, "outputs/quantification/pd_finales.parquet", "Maxime/outputs/quantification/pd_finales.parquet")
-    )
-
     score = scorecard.appliquer_grille(oot_sb, grille, regles_modele)
     pd_score = pl.Series("pd_score", scorecard.score_vers_pd(score, 600, 50, 20))
     res = oot_sb.with_columns(score=score, pd_score=pd_score)
     dec = binning.appliquer_regle(res, "score", regle_chr)
     res = res.with_columns(chr=dec["classe"].replace_strict(numeros_chr, return_dtype=pl.Int64))
-    pd_seg = pd_finales.filter(pl.col("segment") == "SB").select("chr", "pd_estimee")
+
+    em_sb = charger_echelle_segment("SB", root / "outputs/echelle_maitre")
+    if em_sb is not None:
+        pd_seg = em_sb.select("chr", pl.col("taux_defaut").alias("pd_estimee"))
+    else:
+        pd_finales = pl.read_parquet(
+            _trouver(root, "outputs/quantification/pd_finales.parquet", "Maxime/outputs/quantification/pd_finales.parquet")
+        )
+        pd_seg = pd_finales.filter(pl.col("segment") == "SB").select("chr", "pd_estimee")
     res = res.join(pd_seg, on="chr", how="left")
     return _standardiser(res, "SB", id_col, date_col, target)
 
@@ -199,8 +203,12 @@ def scorer_segment_sm(oot_cand: pl.DataFrame, root: Path = Path("."), version: s
     decoupages = json.loads((anis_dir / "outputs/binning/decoupages_joint.json").read_text(encoding="utf-8"))
     g = json.loads((anis_dir / f"outputs/scorecard/grille_joint{version}.json").read_text(encoding="utf-8"))
     bornes = json.loads((anis_dir / f"outputs/chr/chr_joint{version}.json").read_text(encoding="utf-8"))["bornes_points"]
-    calib = json.loads((anis_dir / f"outputs/calibrage/calibrage_joint{version}.json").read_text(encoding="utf-8"))
-    pd_lra = {int(k): float(v["pd_calibree"]) for k, v in calib["pd"].items()}
+    em_sm = charger_echelle_segment("SM", root / "outputs/echelle_maitre")
+    if em_sm is not None:
+        pd_ref = dict(zip(em_sm["chr"].to_list(), em_sm["taux_defaut"].to_list()))
+    else:
+        calib = json.loads((anis_dir / f"outputs/calibrage/calibrage_joint{version}.json").read_text(encoding="utf-8"))
+        pd_ref = {int(k): float(v["pd_calibree"]) for k, v in calib["pd"].items()}
     vars_m = g["variables"]
     quali = [v for v in vars_m if decoupages[v]["nature"] == "qualitative"]
     grille = pl.DataFrame(g["grille_pdo"])
@@ -215,7 +223,7 @@ def scorer_segment_sm(oot_cand: pl.DataFrame, root: Path = Path("."), version: s
         res = scored.with_columns(
             pd_score=pl.Series(score_pdo_vers_pd(scored["score"])),
             chr=pl.Series(chr_arr).cast(pl.Int64),
-            pd_estimee=pl.Series([pd_lra[int(k)] for k in chr_arr]),
+            pd_estimee=pl.Series([pd_ref[int(k)] for k in chr_arr]),
         )
     return _standardiser(res, "SM", id_col, date_col, target)
 
@@ -276,12 +284,16 @@ def scorer_segment_sa(oot_cand: pl.DataFrame, root: Path = Path("."),
     oot_s = oot_sa.with_columns(pl.Series(ns["SCORE"], score_pdo), pl.Series("pd_score", pd_lr))
     oot_s = ns["ajouter_chr"](oot_s)
 
-    pd_lra = ns["pd_lra"]
+    em_sa = charger_echelle_segment("SA", root / "outputs/echelle_maitre")
     res = oot_s.with_columns(
         pl.col(ns["SCORE"]).alias("score"),
         pl.col("CHR").str.extract(r"(\d+)").cast(pl.Int64).alias("chr"),
-        pl.col("CHR").replace_strict(pd_lra, return_dtype=pl.Float64).alias("pd_estimee"),
     )
+    if em_sa is not None:
+        pd_ref = dict(zip(em_sa["chr"].to_list(), em_sa["taux_defaut"].to_list()))
+        res = res.with_columns(pd_estimee=pl.col("chr").replace_strict(pd_ref, return_dtype=pl.Float64))
+    else:
+        res = res.with_columns(pd_estimee=pl.col("CHR").replace_strict(ns["pd_lra"], return_dtype=pl.Float64))
     out = _standardiser(res, "SA", id_col, date_col, target)
     if cache_sa is not None:
         (root / cache_sa).parent.mkdir(parents=True, exist_ok=True)

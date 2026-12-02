@@ -59,13 +59,13 @@
   {
    "variable": "MINSOLDE_PAR",
    "classe": 2,
-   "beta": 0.8047550708266318,
+   "beta": 0.8047550708266251,
    "points": 59.0
   },
   {
    "variable": "MINSOLDE_PAR",
    "classe": 3,
-   "beta": 1.213454446865941,
+   "beta": 1.2134544468659338,
    "points": 47.0
   },
   {
@@ -77,7 +77,7 @@
   {
    "variable": "solde_crediteur",
    "classe": 2,
-   "beta": 0.3186580276195453,
+   "beta": 0.318658027619551,
    "points": 73.0
   },
   {
@@ -89,19 +89,19 @@
   {
    "variable": "CRTAD_AG_NBJDE_BA",
    "classe": 2,
-   "beta": 0.992210405325265,
+   "beta": 0.9922104053252507,
    "points": 54.0
   },
   {
    "variable": "CRTAD_AG_NBJDE_BA",
    "classe": 3,
-   "beta": 1.3477887213581494,
+   "beta": 1.3477887213581357,
    "points": 43.0
   },
   {
    "variable": "CRTAD_AG_NBJDE_BA",
    "classe": 4,
-   "beta": 1.6495665074705352,
+   "beta": 1.6495665074705201,
    "points": 35.0
   },
   {
@@ -113,7 +113,7 @@
   {
    "variable": "ENCOURS_PAR",
    "classe": 2,
-   "beta": 1.1469996020725137,
+   "beta": 1.146999602072517,
    "points": 49.0
   },
   {
@@ -125,7 +125,7 @@
   {
    "variable": "ARR_GDT",
    "classe": 2,
-   "beta": 0.6960163448338577,
+   "beta": 0.6960163448338686,
    "points": 62.0
   },
   {
@@ -137,13 +137,13 @@
   {
    "variable": "anciennete_jour_sain_M0",
    "classe": 2,
-   "beta": 0.5078253121352582,
+   "beta": 0.5078253121352604,
    "points": 68.0
   },
   {
    "variable": "anciennete_jour_sain_M0",
    "classe": 3,
-   "beta": 0.880677040839569,
+   "beta": 0.8806770408395738,
    "points": 57.0
   },
   {
@@ -155,7 +155,7 @@
   {
    "variable": "CAUSE_SAIN_M0",
    "classe": 2,
-   "beta": 1.4259446663932784,
+   "beta": 1.4259446663932809,
    "points": 41.0
   },
   {
@@ -167,7 +167,7 @@
   {
    "variable": "horsbilan",
    "classe": 2,
-   "beta": 1.0174013745473751,
+   "beta": 1.0174013745473343,
    "points": 53.0
   },
   {
@@ -179,13 +179,13 @@
   {
    "variable": "SOLDE_EVOLUTION_T_vs_T1",
    "classe": 2,
-   "beta": 0.4936683373777549,
+   "beta": 0.49366833737775345,
    "points": 68.0
   },
   {
    "variable": "SOLDE_EVOLUTION_T_vs_T1",
    "classe": 3,
-   "beta": 0.5724198437782613,
+   "beta": 0.5724198437782598,
    "points": 66.0
   }
  ],
@@ -199,13 +199,13 @@
   {
    "variable": "MINSOLDE_PAR",
    "classe": 2,
-   "beta": 0.8047550708266318,
+   "beta": 0.8047550708266251,
    "points": 46.0
   },
   {
    "variable": "MINSOLDE_PAR",
    "classe": 3,
-   "beta": 1.213454446865941,
+   "beta": 1.2134544468659338,
    "points": 0.0
   },
   {
@@ -217,7 +217,7 @@
   {
    "variable": "solde_crediteur",
    "classe": 2,
-   "beta": 0.3186580276195453,
+   "beta": 0.318658027619551,
    "points": 0.0
   },
   {
@@ -229,19 +229,19 @@
   {
    "variable": "CRTAD_AG_NBJDE_BA",
    "classe": 2,
-   "beta": 0.992210405325265,
+   "beta": 0.9922104053252507,
    "points": 74.0
   },
   {
    "variable": "CRTAD_AG_NBJDE_BA",
    "classe": 3,
-   "beta": 1.3477887213581494,
+   "beta": 1.3477887213581357,
    "points": 34.0
   },
   {
    "variable": "CRTAD_AG_NBJDE_BA",
    "classe": 4,
-   "beta": 1.6495665074705352,
+   "beta": 1.6495665074705201,
    "points": 0.0
   },
   {
@@ -253,7 +253,7 @@
   {
    "variable": "ENCOURS_PAR",
    "classe": 2,
-   "beta": 1.1469996020725137,
+   "beta": 1.146999602072517,
    "points": 0.0
   },
   {
@@ -265,7 +265,7 @@
   {
    "variable": "ARR_GDT",
    "classe": 2,
-   "beta": 0.6960163448338577,
+   "beta": 0.6960163448338686,
    "points": 0.0
   },
   {
@@ -277,13 +277,13 @@
   {
    "variable": "anciennete_jour_sain_M0",
    "classe": 2,
-   "beta": 0.5078253121352582,
+   "beta": 0.5078253121352604,
    "points": 42.0
   },
   {
    "variable": "anciennete_jour_sain_M0",
    "classe": 3,
-   "beta": 0.880677040839569,
+   "beta": 0.8806770408395738,
    "points": 0.0
   },
   {
@@ -295,7 +295,7 @@
   {
    "variable": "CAUSE_SAIN_M0",
    "classe": 2,
-   "beta": 1.4259446663932784,
+   "beta": 1.4259446663932809,
    "points": 0.0
   },
   {
@@ -307,7 +307,7 @@
   {
    "variable": "horsbilan",
    "classe": 2,
-   "beta": 1.0174013745473751,
+   "beta": 1.0174013745473343,
    "points": 0.0
   },
   {
@@ -319,13 +319,13 @@
   {
    "variable": "SOLDE_EVOLUTION_T_vs_T1",
    "classe": 2,
-   "beta": 0.4936683373777549,
+   "beta": 0.49366833737775345,
    "points": 9.0
   },
   {
    "variable": "SOLDE_EVOLUTION_T_vs_T1",
    "classe": 3,
-   "beta": 0.5724198437782613,
+   "beta": 0.5724198437782598,
    "points": 0.0
   }
  ]

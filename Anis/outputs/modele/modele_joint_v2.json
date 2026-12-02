@@ -41,7 +41,7 @@
    "4": 3
   }
  },
- "beta0": -8.811499998060096,
+ "beta0": -8.811499998060055,
  "coefficients": [
   {
    "variable": "MINSOLDE_PAR",
@@ -51,12 +51,12 @@
   {
    "variable": "MINSOLDE_PAR",
    "classe": 2,
-   "beta": 0.8047550708266318
+   "beta": 0.8047550708266251
   },
   {
    "variable": "MINSOLDE_PAR",
    "classe": 3,
-   "beta": 1.213454446865941
+   "beta": 1.2134544468659338
   },
   {
    "variable": "solde_crediteur",
@@ -66,7 +66,7 @@
   {
    "variable": "solde_crediteur",
    "classe": 2,
-   "beta": 0.3186580276195453
+   "beta": 0.318658027619551
   },
   {
    "variable": "CRTAD_AG_NBJDE_BA",
@@ -76,17 +76,17 @@
   {
    "variable": "CRTAD_AG_NBJDE_BA",
    "classe": 2,
-   "beta": 0.992210405325265
+   "beta": 0.9922104053252507
   },
   {
    "variable": "CRTAD_AG_NBJDE_BA",
    "classe": 3,
-   "beta": 1.3477887213581494
+   "beta": 1.3477887213581357
   },
   {
    "variable": "CRTAD_AG_NBJDE_BA",
    "classe": 4,
-   "beta": 1.6495665074705352
+   "beta": 1.6495665074705201
   },
   {
    "variable": "ENCOURS_PAR",
@@ -96,7 +96,7 @@
   {
    "variable": "ENCOURS_PAR",
    "classe": 2,
-   "beta": 1.1469996020725137
+   "beta": 1.146999602072517
   },
   {
    "variable": "ARR_GDT",
@@ -106,7 +106,7 @@
   {
    "variable": "ARR_GDT",
    "classe": 2,
-   "beta": 0.6960163448338577
+   "beta": 0.6960163448338686
   },
   {
    "variable": "anciennete_jour_sain_M0",
@@ -116,12 +116,12 @@
   {
    "variable": "anciennete_jour_sain_M0",
    "classe": 2,
-   "beta": 0.5078253121352582
+   "beta": 0.5078253121352604
   },
   {
    "variable": "anciennete_jour_sain_M0",
    "classe": 3,
-   "beta": 0.880677040839569
+   "beta": 0.8806770408395738
   },
   {
    "variable": "CAUSE_SAIN_M0",
@@ -131,7 +131,7 @@
   {
    "variable": "CAUSE_SAIN_M0",
    "classe": 2,
-   "beta": 1.4259446663932784
+   "beta": 1.4259446663932809
   },
   {
    "variable": "horsbilan",
@@ -141,7 +141,7 @@
   {
    "variable": "horsbilan",
    "classe": 2,
-   "beta": 1.0174013745473751
+   "beta": 1.0174013745473343
   },
   {
    "variable": "SOLDE_EVOLUTION_T_vs_T1",
@@ -151,12 +151,12 @@
   {
    "variable": "SOLDE_EVOLUTION_T_vs_T1",
    "classe": 2,
-   "beta": 0.4936683373777549
+   "beta": 0.49366833737775345
   },
   {
    "variable": "SOLDE_EVOLUTION_T_vs_T1",
    "classe": 3,
-   "beta": 0.5724198437782613
+   "beta": 0.5724198437782598
   }
  ]
 }

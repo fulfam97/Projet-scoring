@@ -197,7 +197,7 @@ def resume_quali(
             .sort("n", descending=True)
             .head(top_n)
             .select(
-                pl.format("{} ({:.1%})", pl.col("_m"), pl.col("tdr"))
+                pl.format("{} ({}%)", pl.col("_m"), (pl.col("tdr") * 100).round(1)).alias("literal")
             )["literal"].to_list()
         )
 

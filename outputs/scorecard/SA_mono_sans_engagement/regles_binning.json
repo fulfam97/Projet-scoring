@@ -20,17 +20,17 @@
   "solde_DAV_moyen": {
     "type": "num",
     "bornes": [
-      970.0
+      1000.0
     ],
     "missing": null,
-    "methode": "arbre"
+    "methode": "xgb"
   },
   "MINSOLDE_PAR": {
     "type": "num",
     "bornes": [
       -170.0,
       26000.0,
-      61000.0
+      62000.0
     ],
     "missing": null,
     "methode": "xgb"
@@ -54,10 +54,10 @@
   "SOLDE_RATIO_T_vs_HIST": {
     "type": "num",
     "bornes": [
-      2.6
+      3.8
     ],
     "missing": null,
-    "methode": "arbre"
+    "methode": "xgb"
   },
   "RATIO_ECR": {
     "type": "num",
@@ -70,8 +70,8 @@
   "ANCIENNETE_modif": {
     "type": "num",
     "bornes": [
-      16.0,
-      370.0
+      21.0,
+      170.0
     ],
     "missing": null,
     "methode": "xgb"
@@ -126,7 +126,7 @@
   "RATIO_SOLDE_MOYEN_SUR_EPARGNE": {
     "type": "num",
     "bornes": [
-      2.945610764876077
+      2.9405940594059405
     ],
     "missing": null,
     "methode": "xgb"
@@ -154,7 +154,7 @@
   "SOLDE_PENTE_3T": {
     "type": "num",
     "bornes": [
-      37000.0
+      43000.0
     ],
     "missing": null,
     "methode": "xgb"
@@ -194,10 +194,10 @@
   "AGE_PP_EN_MOIS": {
     "type": "num",
     "bornes": [
-      775.0
+      760.0
     ],
     "missing": null,
-    "methode": "quantiles"
+    "methode": "xgb"
   },
   "TOP_HISTO_DEFAUT": {
     "type": "num",

@@ -5,5 +5,12 @@ numpy
 scipy
 statsmodels
 scikit-learn
+matplotlib
+seaborn
 xlsxwriter
+fastexcel
+optbinning
+xgboost
+lightgbm
+catboost
 ipykernel

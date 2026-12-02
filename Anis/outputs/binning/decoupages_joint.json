@@ -549,22 +549,6 @@
    1
   ]
  },
- "anciennete": {
-  "variable": "anciennete",
-  "nature": "qualitative",
-  "sens": 1,
-  "n_classes_fin": 4,
-  "missing_isole": false,
-  "classe_missing": 2,
-  "modalites": {
-   "5ans+": 1,
-   "1-2ans": 2,
-   "2-5ans": 2,
-   "<1an": 2,
-   "missing": 2
-  },
-  "classe_inconnue": 2
- },
  "CRTAR_IND_0036": {
   "variable": "CRTAR_IND_0036",
   "nature": "numerique",
@@ -579,38 +563,6 @@
    1,
    2
   ]
- },
- "seg_anciennete": {
-  "variable": "seg_anciennete",
-  "nature": "qualitative",
-  "sens": 1,
-  "n_classes_fin": 3,
-  "missing_isole": false,
-  "classe_missing": 2,
-  "modalites": {
-   "SB2_ancien": 1,
-   "SA_sans_engagement": 1,
-   "SB1_recent": 2,
-   "missing": 2
-  },
-  "classe_inconnue": 2
- },
- "type_credit": {
-  "variable": "type_credit",
-  "nature": "qualitative",
-  "sens": 1,
-  "n_classes_fin": 5,
-  "missing_isole": false,
-  "classe_missing": 2,
-  "modalites": {
-   "3_MLT": 1,
-   "4_autre_engagement": 1,
-   "1_immo": 1,
-   "5_sans_credit": 1,
-   "2_conso": 2,
-   "missing": 2
-  },
-  "classe_inconnue": 2
  },
  "nb_credit_perso": {
   "variable": "nb_credit_perso",
