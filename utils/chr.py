@@ -77,15 +77,17 @@ def _wilson(n_defaut, n, z: float = 1.96):
 
 
 def table_chr(df: pl.DataFrame, score: str, target: str, regle: dict, pd_col: str | None = None) -> pl.DataFrame:
-    """Une ligne par CHR, numérotées de 1 (la moins risquée) à K : bornes de score, effectif, défauts,
-    taux de défaut et intervalle de Wilson à 95 %, part de population, PD prédite moyenne si fournie."""
+    """Une ligne par CHR, numérotées de 1 (score le plus élevé, la moins risquée) à K dans l'ordre du score :
+    bornes de score, effectif, défauts, taux de défaut et intervalle de Wilson à 95 %, part de population,
+    PD prédite moyenne si fournie. La numérotation suit la règle et non le taux observé, pour qu'une inversion
+    sur un autre échantillon (test, OOT) reste visible."""
     d = appliquer_regle(df, score, regle).with_columns(df[target].alias("y"))
     if pd_col:
         d = d.with_columns(df[pd_col].alias("pd"))
     aggs = [pl.len().alias("n"), pl.col("y").sum().alias("n_defaut"), pl.col("y").mean().alias("taux_defaut")]
     if pd_col:
         aggs.append(pl.col("pd").mean().alias("pd_predite_moyenne"))
-    t = d.group_by("classe", "ordre").agg(aggs).sort("taux_defaut")
+    t = d.group_by("classe", "ordre").agg(aggs).sort("ordre", descending=True)
     bas, haut = _wilson(t["n_defaut"].to_numpy(), t["n"].to_numpy())
     return t.with_columns(chr=pl.int_range(1, t.height + 1), part_population=pl.col("n") / pl.col("n").sum(),
                           ic_bas=pl.Series(bas), ic_haut=pl.Series(haut)).select(
