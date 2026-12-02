@@ -282,3 +282,18 @@ def profil_groupes(df: pl.DataFrame, groupe: str, target: str, quanti: list[str]
                 aggs.append((pl.col(v).cast(pl.String) == m).mean().round(2).alias(f"part {v}={m}"))
     return df.group_by(groupe).agg(aggs).sort(groupe)
 
+def split_train_test(df: pl.DataFrame, id_col: str, target: str, strates: list[str], part_test: float = 0.3,
+                     seed: int = 42) -> pl.DataFrame:
+    """Ajoute la colonne 'echantillon' (train / test). Tirage par identifiant (un client n'est jamais des
+    deux côtés), stratifié sur la cible (max par identifiant) et les strates (ex. le mois)."""
+    from sklearn.model_selection import train_test_split
+
+    ids = (
+        df.group_by(id_col).agg(pl.col(target).max().alias("_y"), *[pl.col(s).first() for s in strates])
+        .sort(id_col)
+        .with_columns(_strate=pl.concat_str(["_y", *strates], separator="_"))
+    )
+    _, test = train_test_split(ids[id_col].to_numpy(), test_size=part_test, random_state=seed,
+                               stratify=ids["_strate"].to_numpy())
+    return df.with_columns(echantillon=pl.when(pl.col(id_col).is_in(test)).then(pl.lit("test")).otherwise(pl.lit("train")))
+

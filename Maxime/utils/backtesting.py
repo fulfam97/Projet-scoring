@@ -150,9 +150,8 @@ def appliquer_chaine_scoring(df: pl.DataFrame, grille: pl.DataFrame, regles_mode
         chr_col = (pl.lit(n_classes) - dec["ordre"]).cast(pl.Int64).alias("chr")
 
     res = res.with_columns(chr_col, intervalle_score=dec["classe"])
-    pd_seg = pd_finales.filter(pl.col("segment") == segment).select(
-        "chr", "pd_estimee", "moc_a", "moc_c", "pd_finale", "grade"
-    )
+    cols_pd = [c for c in ("chr", "pd_estimee", "moc_a", "moc_c", "pd_finale", "grade") if c in pd_finales.columns]
+    pd_seg = pd_finales.filter(pl.col("segment") == segment).select(cols_pd)
     return res.join(pd_seg, on="chr", how="left")
 
 
@@ -262,27 +261,27 @@ def discrimination_mensuelle(df: pl.DataFrame, target: str, date: str,
 def backtest_calibration(oot: pl.DataFrame, pd_finales: pl.DataFrame, segment: str, target: str,
                          chr_col: str = "chr") -> tuple[pl.DataFrame, pl.DataFrame]:
     """Backtesting de la calibration sur l'OOT (9.2) :
-    - global : score de Brier et décomposition de Murphy pour `pd_estimee` (meilleure estimation)
-      et `pd_finale` (PD réglementaire avec MoC A + C et plancher), taux observé vs PD moyenne ;
-    - par CHR : effectif, défauts, taux observé + IC Wilson 95 %, `pd_estimee`, `pd_finale`,
-      grade, p-values de Jeffreys (sous-estimation si < 5 %)."""
-    pd_seg = pd_finales.filter(pl.col("segment") == segment).select(
-        chr_col, "pd_estimee", "pd_finale", "grade"
-    ).sort(chr_col)
+    - global : score de Brier et décomposition de Murphy pour `pd_estimee` (et `pd_finale` si présent) ;
+    - par CHR : effectif, défauts, taux observé + IC Wilson 95 %, `pd_estimee`, grade et p-values de Jeffreys."""
+    cols_pd = [c for c in ("pd_estimee", "pd_finale") if c in pd_finales.columns and c in oot.columns]
+    pd_seg = pd_finales.filter(pl.col("segment") == segment).select(chr_col, *cols_pd, "grade").sort(chr_col)
     obs = (oot.group_by(chr_col)
            .agg(n=pl.len(), n_defaut=pl.col(target).sum(), taux_observe=pl.col(target).mean())
            .sort(chr_col))
     par_classe = pd_seg.join(obs, on=chr_col, how="left").fill_null(0)
 
     bas, haut = chrm._wilson(par_classe["n_defaut"].to_numpy(), np.maximum(par_classe["n"].to_numpy(), 1))
+    extra = {
+        f"p_jeffreys_{c.split('_')[1]}": pl.Series(calibrage.test_jeffreys(par_classe["n"], par_classe["n_defaut"], par_classe[c]))
+        for c in cols_pd
+    }
     par_classe = par_classe.with_columns(
         part_population=pl.col("n") / pl.col("n").sum(),
         ic_bas=pl.Series(bas), ic_haut=pl.Series(haut),
-        p_jeffreys_estimee=pl.Series(calibrage.test_jeffreys(par_classe["n"], par_classe["n_defaut"], par_classe["pd_estimee"])),
-        p_jeffreys_finale=pl.Series(calibrage.test_jeffreys(par_classe["n"], par_classe["n_defaut"], par_classe["pd_finale"])),
+        **extra,
     ).select(
         chr_col, "grade", "n", "part_population", "n_defaut", "taux_observe", "ic_bas", "ic_haut",
-        "pd_estimee", "p_jeffreys_estimee", "pd_finale", "p_jeffreys_finale"
+        *[x for c in cols_pd for x in (c, f"p_jeffreys_{c.split('_')[1]}")],
     )
 
     y = oot[target].to_numpy()
@@ -295,6 +294,6 @@ def backtest_calibration(oot: pl.DataFrame, pd_finales: pl.DataFrame, segment: s
             **calibrage.brier_murphy(y, oot[col].to_numpy(), oot[chr_col].to_numpy()),
             "nb_rejets_jeffreys_5pct": int((par_classe[f"p_jeffreys_{col.split('_')[1]}"] < 0.05).sum()),
         }
-        for col in ("pd_estimee", "pd_finale")
+        for col in cols_pd
     ])
     return globaux, par_classe
