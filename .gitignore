@@ -12,3 +12,10 @@
 # Bases de données relationnelles locales
 *.db
 *.sqlite3
+
+__pycache__/
+*.py[cod]
+.DS_Store
+data/raw/
+data/processed/
+data/segments/
