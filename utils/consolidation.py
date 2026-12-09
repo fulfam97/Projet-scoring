@@ -114,7 +114,9 @@ def charger_et_segmenter_oot(source: Path, cache: Path, target: str = "ddefaut_n
 # Scoring de chaque segment (SA, SB, SM) -> format commun
 # ---------------------------------------------------------------------------
 
-def _standardiser(df: pl.DataFrame, segment: str, id_col: str, date_col: str, target: str) -> pl.DataFrame:
+def _standardiser(df: pl.DataFrame, segment: str, id_col: str, date_col: str, target: str,
+                  extra: list[str] = ()) -> pl.DataFrame:
+    """Format commun aux trois segments ; `extra` : colonnes supplémentaires conservées (classes cl__*)."""
     return df.select(
         pl.col(id_col).alias("gdt"),
         pl.col(date_col).cast(pl.Date).alias("datdelhis"),
@@ -125,14 +127,17 @@ def _standardiser(df: pl.DataFrame, segment: str, id_col: str, date_col: str, ta
         pl.col("chr").cast(pl.Int64),
         pl.col("taux_chr").cast(pl.Float64),
         pl.Series("grade", affecter_grade(df["taux_chr"].to_numpy())).cast(pl.Int64),
+        *[pl.col(c) for c in extra],
     )
 
 
 def scorer_segment_sa(oot_cand: pl.DataFrame, root: Path = Path("."),
-                      id_col: str = "gdt", date_col: str = "datdelhis", target: str = "ddefaut_ndb") -> pl.DataFrame:
+                      id_col: str = "gdt", date_col: str = "datdelhis", target: str = "ddefaut_ndb",
+                      classes: bool = False, classe_inconnue: str = "plus_risquee") -> pl.DataFrame:
     """Applique la chaîne figée du segment SA (Cheikna, notebooks 2 à 4) sur SA_mono_sans_eng : mêmes corrections
     et mêmes variables créées qu'en développement, arbres des croisements figés, règles de découpage, grille PDO
-    (points arrondis), probabilité du modèle (`pd_score`) et règle des CHR."""
+    (points arrondis), probabilité du modèle (`pd_score`) et règle des CHR.
+    classes=True : garde aussi la classe de chaque variable du modèle (colonnes cl__<variable>)."""
     import joblib
 
     from utils import feature_engineering as fe
@@ -166,30 +171,40 @@ def scorer_segment_sa(oot_cand: pl.DataFrame, root: Path = Path("."),
     for nom, paire in etat4["INTERACTIONS"].items():
         oot = fe.appliquer_interaction_arbre(oot, arbres[nom], list(paire), nom)
 
-    # Grille PDO (classe inconnue : points de la classe de référence) et probabilité du modèle (référence : 0)
+    # Grille PDO et probabilité du modèle. Classe jamais vue en développement (ex. manquant absent du train) :
+    # classe la plus risquée de la variable, comme pour SM (classe_inconnue="plus_risquee", défaut) ;
+    # classe_inconnue="reference" reproduit l'ancienne règle (classe de référence), pour comparaison.
     coefs = etat6["coefficients"]
     score = np.zeros(oot.height)
     logit = np.full(oot.height, coefs["const"])
+    cl = {}
     for v in etat6["VARS_FINALES"]:
         classe = binning.appliquer_regle(oot, v, regles[v])["classe"]
+        cl[f"cl__{v}"] = classe.cast(pl.String)
         g = grille.filter(pl.col("variable") == v)
         points = dict(zip(g["classe"].to_list(), g["points_pdo"].cast(pl.Float64).to_list()))
         reference = etat6["modalites"][v][0]
-        score += classe.replace_strict(points, default=points[reference], return_dtype=pl.Float64).to_numpy()
         betas = {k: float(coefs.get(f"{v} = {k}", 0.0)) for k in etat6["modalites"][v]}
-        logit += classe.replace_strict(betas, default=0.0, return_dtype=pl.Float64).to_numpy()
+        if classe_inconnue == "reference":
+            defaut_points, defaut_beta = points[reference], 0.0
+        else:
+            defaut_points, defaut_beta = min(points.values()), max(betas.values())
+        score += classe.replace_strict(points, default=defaut_points, return_dtype=pl.Float64).to_numpy()
+        logit += classe.replace_strict(betas, default=defaut_beta, return_dtype=pl.Float64).to_numpy()
 
     classe_chr = binning.appliquer_regle(pl.DataFrame({"score": score}), "score", chr_sa["chr"])["classe"]
     num_chr = classe_chr.replace_strict(chr_sa["noms"], return_dtype=pl.String).str.extract(r"(\d+)").cast(pl.Int64)
     res = oot.with_columns(
-        score=pl.Series(score), pd_score=pl.Series(1 / (1 + np.exp(-logit))), chr=num_chr,
+        score=pl.Series(score), pd_score=pl.Series(1 / (1 + np.exp(-logit))), chr=num_chr, **cl,
     ).with_columns(taux_chr=pl.col("chr").replace_strict(taux, return_dtype=pl.Float64))
-    return _standardiser(res, "SA", id_col, date_col, target)
+    return _standardiser(res, "SA", id_col, date_col, target, list(cl) if classes else [])
 
 
 def scorer_segment_sb(oot_cand: pl.DataFrame, root: Path = Path("."),
-                      id_col: str = "gdt", date_col: str = "datdelhis", target: str = "ddefaut_ndb") -> pl.DataFrame:
-    """Applique la chaîne figée du segment SB (Maxime, notebooks 2 à 4) sur SB_mono_avec_eng."""
+                      id_col: str = "gdt", date_col: str = "datdelhis", target: str = "ddefaut_ndb",
+                      classes: bool = False) -> pl.DataFrame:
+    """Applique la chaîne figée du segment SB (Maxime, notebooks 2 à 4) sur SB_mono_avec_eng.
+    classes=True : garde aussi la classe de chaque variable du modèle (colonnes cl__<variable>)."""
     oot_sb = oot_cand.filter(pl.col("segment_lib") == "SB_mono_avec_eng")
 
     if "CODACVPRO_modif" in oot_sb.columns:
@@ -217,12 +232,14 @@ def scorer_segment_sb(oot_cand: pl.DataFrame, root: Path = Path("."),
     numeros_chr = dict(zip(chr_ref["intervalle_score"], chr_ref["chr"]))
     score = scorecard.appliquer_grille(oot_sb, grille, regles_modele)
     pd_score = pl.Series("pd_score", scorecard.score_vers_pd(score, 600, 50, 20))
-    res = oot_sb.with_columns(score=score, pd_score=pd_score)
+    cl = {f"cl__{v}": binning.appliquer_regle(oot_sb, v, regles_modele[v])["classe"].cast(pl.String)
+          for v in grille["variable"].unique(maintain_order=True)}
+    res = oot_sb.with_columns(score=score, pd_score=pd_score, **cl)
     dec = binning.appliquer_regle(res, "score", regle_chr)
     res = res.with_columns(chr=dec["classe"].replace_strict(numeros_chr, return_dtype=pl.Int64))
 
     res = res.with_columns(taux_chr=pl.col("chr").replace_strict(_taux_chr("SB", root), return_dtype=pl.Float64))
-    return _standardiser(res, "SB", id_col, date_col, target)
+    return _standardiser(res, "SB", id_col, date_col, target, list(cl) if classes else [])
 
 
 def _harmoniser_modalites(df: pl.DataFrame, modalites_ref: dict[str, list[str]]) -> pl.DataFrame:
@@ -241,9 +258,11 @@ def _harmoniser_modalites(df: pl.DataFrame, modalites_ref: dict[str, list[str]])
 
 
 def scorer_segment_sm(oot_cand: pl.DataFrame, root: Path = Path("."), version: str = "_v2",
-                      id_col: str = "gdt", date_col: str = "datdelhis", target: str = "ddefaut_ndb") -> pl.DataFrame:
+                      id_col: str = "gdt", date_col: str = "datdelhis", target: str = "ddefaut_ndb",
+                      classes: bool = False) -> pl.DataFrame:
     """Applique la chaîne figée du segment SM comptes joints (Anis, notebooks 2 à 4) sur SM_multi : découpages
-    (SM.4), fusions et grille PDO (SM.5, SM.6), bornes des CHR (SM.7)."""
+    (SM.4), fusions et grille PDO (SM.5, SM.6), bornes des CHR (SM.7).
+    classes=True : garde aussi la classe de chaque variable du modèle (colonnes cl__<variable>)."""
     from utils.chr import affecter_chr
 
     oot_sm = oot_cand.filter(pl.col("segment_lib") == "SM_multi")
@@ -261,8 +280,9 @@ def scorer_segment_sm(oot_cand: pl.DataFrame, root: Path = Path("."), version: s
     res = scored.with_columns(
         pd_score=pl.Series(score_pdo_vers_pd(scored["score"])),
         chr=pl.Series(chr_arr).cast(pl.Int64),
+        **{f"cl__{v}": pl.col(v).cast(pl.String) for v in vars_m},
     ).with_columns(taux_chr=pl.col("chr").replace_strict(taux, return_dtype=pl.Float64))
-    return _standardiser(res, "SM", id_col, date_col, target)
+    return _standardiser(res, "SM", id_col, date_col, target, [f"cl__{v}" for v in vars_m] if classes else [])
 
 
 # ---------------------------------------------------------------------------
@@ -460,3 +480,56 @@ def plot_roc_pr_portefeuille(df: pl.DataFrame, target: str = "ddefaut_ndb", col:
     axes[1].legend(loc="upper right", fontsize=8); axes[1].grid(alpha=0.25)
     fig.tight_layout()
     return fig
+
+
+# ---------------------------------------------------------------------------
+# Stabilité de la population entre développement et OOT : PSI et CSI (ch. 9.3)
+# ---------------------------------------------------------------------------
+
+def indice_stabilite(ref: pl.Series, cible: pl.Series, y_ref: pl.Series, y_cible: pl.Series,
+                     eps: float = 1e-4) -> tuple[float, pl.DataFrame]:
+    """PSI / CSI entre une répartition de référence (développement) et une répartition cible (OOT) :
+    Σ (p_oot − p_dev) · ln(p_oot / p_dev) sur les classes. Le détail donne aussi le taux de défaut de chaque
+    classe dans les deux bases, pour distinguer une dérive de volume d'une dérive de risque."""
+    def repartition(c, y, suffixe):
+        return (pl.DataFrame({"classe": c.cast(pl.String), "y": y.cast(pl.Float64)})
+                .group_by("classe").agg(pl.len().alias(f"n_{suffixe}"), pl.col("y").mean().alias(f"taux_{suffixe}")))
+    t = (repartition(ref, y_ref, "dev").join(repartition(cible, y_cible, "oot"), on="classe", how="full", coalesce=True)
+         .with_columns(pl.col("n_dev", "n_oot").fill_null(0))
+         .with_columns(p_dev=pl.col("n_dev") / pl.col("n_dev").sum(), p_oot=pl.col("n_oot") / pl.col("n_oot").sum())
+         .with_columns(contribution=(pl.col("p_oot") - pl.col("p_dev"))
+                       * ((pl.col("p_oot") + eps) / (pl.col("p_dev") + eps)).log())
+         .sort(pl.col("classe").cast(pl.Float64, strict=False), "classe"))
+    return float(t["contribution"].sum()), t
+
+
+def lecture_psi(x: float) -> str:
+    """Seuils usuels : < 0,10 stable ; 0,10 – 0,25 à surveiller ; ≥ 0,25 dérive significative."""
+    return "stable" if x < 0.10 else ("à surveiller" if x < 0.25 else "dérive")
+
+
+def _iv(classe: pl.Series, y: pl.Series, eps: float = 0.5) -> float:
+    """IV d'une variable en classes (lissage de 0,5 pour les classes sans défaut)."""
+    t = pl.DataFrame({"c": classe.cast(pl.String), "y": y.cast(pl.Int64)}).group_by("c").agg(d=pl.col("y").sum(), n=pl.len())
+    d, nd = t["d"].to_numpy() + eps, (t["n"] - t["d"]).to_numpy() + eps
+    d, nd = d / d.sum(), nd / nd.sum()
+    return float(((nd - d) * np.log(nd / d)).sum())
+
+
+def stabilite_segment(dev: pl.DataFrame, oot: pl.DataFrame, target: str = "ddefaut_ndb",
+                      n_tranches: int = 10) -> tuple[pl.DataFrame, dict[str, pl.DataFrame]]:
+    """Stabilité d'un segment entre développement et OOT : PSI du score (tranches = déciles du développement),
+    PSI des CHR (stabilité en volume, 7.2) et CSI de chaque variable du modèle (colonnes cl__*), avec l'IV
+    dans les deux bases pour voir si la variable perd son pouvoir discriminant."""
+    bornes = np.unique(np.quantile(dev["score"].to_numpy(), np.linspace(0, 1, n_tranches + 1)[1:-1]))
+    tranche = lambda d: pl.Series(np.searchsorted(bornes, d["score"].to_numpy(), side="right") + 1)
+    niveaux = {"score (déciles dev)": (tranche(dev), tranche(oot)), "CHR": (dev["chr"], oot["chr"])}
+    niveaux |= {c.removeprefix("cl__"): (dev[c], oot[c]) for c in dev.columns if c.startswith("cl__")}
+    lignes, details = [], {}
+    for nom, (a, b) in niveaux.items():
+        psi, det = indice_stabilite(a, b, dev[target], oot[target])
+        details[nom] = det
+        lignes.append({"niveau": nom, "type": "PSI" if nom in ("score (déciles dev)", "CHR") else "CSI",
+                       "indice": psi, "lecture": lecture_psi(psi), "n_classes": det.height,
+                       "iv_dev": _iv(a, dev[target]), "iv_oot": _iv(b, oot[target])})
+    return pl.DataFrame(lignes).with_columns(delta_iv=pl.col("iv_oot") - pl.col("iv_dev")), details
