@@ -1,0 +1,309 @@
+{
+  "MINSOLDE_PAR": {
+    "type": "num",
+    "bornes": [
+      26000.0,
+      61000.0
+    ],
+    "missing": null,
+    "methode": "xgb"
+  },
+  "anciennete_jour_sain_M0": {
+    "type": "num",
+    "bornes": [
+      390.0,
+      1100.0
+    ],
+    "missing": "]1100 ; +inf]",
+    "methode": "arbre"
+  },
+  "CRTAD_AG_NBJDE_BA": {
+    "type": "num",
+    "bornes": [
+      1.5,
+      34.0
+    ],
+    "missing": null,
+    "methode": "arbre"
+  },
+  "solde_DAV_moyen": {
+    "type": "num",
+    "bornes": [
+      770.0,
+      3900.0
+    ],
+    "missing": null,
+    "methode": "xgb"
+  },
+  "ENCOURS_PAR": {
+    "type": "num",
+    "bornes": [
+      56000.0,
+      670000.0
+    ],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "CRTAD_AG_NBJDE_BB": {
+    "type": "num",
+    "bornes": [
+      2.0
+    ],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "Dfo_max_Mm1_Mm3": {
+    "type": "num",
+    "bornes": [],
+    "missing": "]-inf ; +inf]",
+    "methode": "modalites"
+  },
+  "CAUSE_SAIN_M0": {
+    "type": "quali",
+    "groupes": {
+      "eer": "G1",
+      "exception": "G1",
+      "fin de contagion": "G2",
+      "retour en sain": "G2"
+    },
+    "ordre": [
+      "G1",
+      "G2"
+    ],
+    "missing": "G1",
+    "methode": "modalites"
+  },
+  "CRTAD_IND_0015": {
+    "type": "num",
+    "bornes": [
+      1.0
+    ],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "RATIO_NBJDEB_NONAUTO_SUR_NBJDEB": {
+    "type": "num",
+    "bornes": [],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "SOLDE_EVOLUTION_T_vs_T1": {
+    "type": "num",
+    "bornes": [
+      0.43
+    ],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "CRTAD_AG_NBJDE_BC": {
+    "type": "num",
+    "bornes": [
+      6.5
+    ],
+    "missing": null,
+    "methode": "arbre"
+  },
+  "ANCIENNETE_modif": {
+    "type": "num",
+    "bornes": [
+      13.0,
+      390.0
+    ],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "RATIO_SOLDE_MOYEN_SUR_EPARGNE": {
+    "type": "num",
+    "bornes": [
+      2.999810218811035
+    ],
+    "missing": null,
+    "methode": "arbre"
+  },
+  "SOLDE_EVOLUTION_T_vs_T4": {
+    "type": "num",
+    "bornes": [
+      1.1
+    ],
+    "missing": null,
+    "methode": "xgb"
+  },
+  "SOLDE_RATIO_T_vs_HIST": {
+    "type": "num",
+    "bornes": [
+      0.32
+    ],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "RATIO_LITIGES_vs_AVOIRS": {
+    "type": "num",
+    "bornes": [],
+    "missing": null,
+    "methode": "modalites"
+  },
+  "PART_EPARGNE_DANS_AVOIRS": {
+    "type": "num",
+    "bornes": [],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "SOLDE_VOLATILITE_5T": {
+    "type": "num",
+    "bornes": [
+      65000.0
+    ],
+    "missing": null,
+    "methode": "xgb"
+  },
+  "RATIO_ECR": {
+    "type": "num",
+    "bornes": [
+      0.95
+    ],
+    "missing": null,
+    "methode": "xgb"
+  },
+  "RATIO_MOUV_AFF_SUR_EPARGNE": {
+    "type": "num",
+    "bornes": [],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "SOLDE_PENTE_5T": {
+    "type": "num",
+    "bornes": [
+      15000.0
+    ],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "CODITDBDF_PAR": {
+    "type": "quali",
+    "groupes": {
+      "0000": "G1",
+      "0002": "G2"
+    },
+    "ordre": [
+      "G1",
+      "G2"
+    ],
+    "missing": null,
+    "methode": "modalites"
+  },
+  "SOLDE_PENTE_3T": {
+    "type": "num",
+    "bornes": [
+      45000.0
+    ],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "AGE_PP_EN_MOIS": {
+    "type": "num",
+    "bornes": [
+      780.0
+    ],
+    "missing": "]780 ; +inf]",
+    "methode": "arbre"
+  },
+  "Dfo_max_Mm37_Mm48": {
+    "type": "num",
+    "bornes": [],
+    "missing": "]-inf ; +inf]",
+    "methode": "modalites"
+  },
+  "CRTAD_AG_NBECR_B": {
+    "type": "num",
+    "bornes": [],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "cod_axe_unite": {
+    "type": "num",
+    "bornes": [],
+    "missing": null,
+    "methode": "modalites"
+  },
+  "nb_produits_distincts": {
+    "type": "num",
+    "bornes": [],
+    "missing": null,
+    "methode": "modalites"
+  },
+  "CRTAD_IND_0205": {
+    "type": "num",
+    "bornes": [],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "CRTAD_AG_MVTAFF_IND_0010": {
+    "type": "num",
+    "bornes": [],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "nb_DAV": {
+    "type": "num",
+    "bornes": [],
+    "missing": null,
+    "methode": "modalites"
+  },
+  "Dfo_max_Mm4_Mm36": {
+    "type": "num",
+    "bornes": [
+      0.0
+    ],
+    "missing": "]-inf ; 0]",
+    "methode": "modalites"
+  },
+  "NB_FENETRES_ARR": {
+    "type": "num",
+    "bornes": [
+      0.0,
+      1.0
+    ],
+    "missing": "]1 ; +inf]",
+    "methode": "modalites"
+  },
+  "NBJ_ARR_MAX_12M": {
+    "type": "num",
+    "bornes": [
+      0.0
+    ],
+    "missing": "]0 ; +inf]",
+    "methode": "quantiles"
+  },
+  "NBJ_ARR_MAX_13_48M": {
+    "type": "num",
+    "bornes": [
+      0.0
+    ],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "ARR_TENDANCE": {
+    "type": "quali",
+    "groupes": {
+      "ancien_seul": "G2",
+      "aucun": "G1",
+      "recent_seul": "G3",
+      "recurrent": "G3"
+    },
+    "ordre": [
+      "G1",
+      "G2",
+      "G3"
+    ],
+    "missing": "G3",
+    "methode": "modalites"
+  },
+  "TX_UTIL_DAV": {
+    "type": "num",
+    "bornes": [
+      0.0
+    ],
+    "missing": null,
+    "methode": "modalites"
+  }
+}

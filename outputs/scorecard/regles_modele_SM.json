@@ -1,0 +1,76 @@
+{
+  "MINSOLDE_PAR": {
+    "type": "num",
+    "bornes": [
+      -330.0,
+      42000.0
+    ],
+    "missing": "]-inf ; -330]",
+    "methode": "xgb"
+  },
+  "ENCOURS_PAR": {
+    "type": "num",
+    "bornes": [
+      23000.0
+    ],
+    "missing": "]-inf ; 2.3e+04]",
+    "methode": "arbre"
+  },
+  "CRTAD_AG_NBJDE_BA": {
+    "type": "num",
+    "bornes": [
+      6.5,
+      65.0,
+      230.0
+    ],
+    "missing": "]230 ; +inf]",
+    "methode": "quantiles"
+  },
+  "solde_crediteur": {
+    "type": "num",
+    "bornes": [
+      1600.0
+    ],
+    "missing": "]-inf ; 1600]",
+    "methode": "quantiles + regroupement"
+  },
+  "ARR_GDT": {
+    "type": "num",
+    "bornes": [
+      0.0
+    ],
+    "missing": "]0 ; +inf]",
+    "methode": "quantiles"
+  },
+  "CAUSE_SAIN_M0": {
+    "type": "quali",
+    "groupes": {
+      "eer": "G1",
+      "exception": "G1",
+      "fin de contagion": "G2",
+      "retour en sain": "G2"
+    },
+    "ordre": [
+      "G1",
+      "G2"
+    ],
+    "missing": "G2",
+    "methode": "modalites"
+  },
+  "SOLDE_EVOLUTION_T_vs_T1": {
+    "type": "num",
+    "bornes": [
+      -0.23
+    ],
+    "missing": "]-inf ; -0.23]",
+    "methode": "arbre"
+  },
+  "horsbilan": {
+    "type": "num",
+    "bornes": [
+      178.2750015258789
+    ],
+    "missing": "]-inf ; 178.3]",
+    "methode": "arbre + regroupement"
+  }
+}

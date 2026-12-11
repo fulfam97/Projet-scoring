@@ -1,0 +1,88 @@
+{
+  "MINSOLDE_PAR": {
+    "type": "num",
+    "bornes": [
+      26000.0,
+      61000.0
+    ],
+    "missing": "]-inf ; 2.6e+04]",
+    "methode": "xgb"
+  },
+  "CRTAD_AG_NBJDE_BA": {
+    "type": "num",
+    "bornes": [
+      1.5,
+      34.0
+    ],
+    "missing": "]34 ; +inf]",
+    "methode": "arbre"
+  },
+  "CRTAD_AG_NBJDE_BB": {
+    "type": "num",
+    "bornes": [
+      2.0
+    ],
+    "missing": "]2 ; +inf]",
+    "methode": "quantiles"
+  },
+  "Dfo_max_Mm4_Mm36": {
+    "type": "num",
+    "bornes": [
+      0.0
+    ],
+    "missing": "]-inf ; 0]",
+    "methode": "modalites"
+  },
+  "CAUSE_SAIN_M0": {
+    "type": "quali",
+    "groupes": {
+      "eer": "G1",
+      "exception": "G1",
+      "fin de contagion": "G2",
+      "retour en sain": "G2"
+    },
+    "ordre": [
+      "G1",
+      "G2"
+    ],
+    "missing": "G1",
+    "methode": "modalites"
+  },
+  "RATIO_SOLDE_MOYEN_SUR_EPARGNE": {
+    "type": "num",
+    "bornes": [
+      2.999810218811035
+    ],
+    "missing": null,
+    "methode": "arbre"
+  },
+  "CODITDBDF_PAR": {
+    "type": "quali",
+    "groupes": {
+      "0000": "G1",
+      "0002": "G2"
+    },
+    "ordre": [
+      "G1",
+      "G2"
+    ],
+    "missing": "G2",
+    "methode": "modalites"
+  },
+  "NBJ_ARR_MAX_12M": {
+    "type": "num",
+    "bornes": [
+      0.0
+    ],
+    "missing": "]0 ; +inf]",
+    "methode": "quantiles"
+  },
+  "solde_DAV_moyen": {
+    "type": "num",
+    "bornes": [
+      770.0
+    ],
+    "missing": "]-inf ; 770]",
+    "methode": "xgb + regroupement"
+  }
+}

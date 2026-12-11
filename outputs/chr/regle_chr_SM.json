@@ -1,0 +1,12 @@
+{
+  "chr": {
+    "type": "num",
+    "bornes": [
+      605.5,
+      627.5,
+      661.5
+    ],
+    "missing": null,
+    "methode": "optbinning défauts≥15"
+  }
+}

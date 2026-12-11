@@ -131,158 +131,163 @@ def _standardiser(df: pl.DataFrame, segment: str, id_col: str, date_col: str, ta
     )
 
 
-def scorer_segment_sa(oot_cand: pl.DataFrame, root: Path = Path("."),
-                      id_col: str = "gdt", date_col: str = "datdelhis", target: str = "ddefaut_ndb",
-                      classes: bool = False, classe_inconnue: str = "plus_risquee") -> pl.DataFrame:
-    """Applique la chaîne figée du segment SA (Cheikna, notebooks 2 à 4) sur SA_mono_sans_eng : mêmes corrections
-    et mêmes variables créées qu'en développement, arbres des croisements figés, règles de découpage, grille PDO
-    (points arrondis), probabilité du modèle (`pd_score`) et règle des CHR.
-    classes=True : garde aussi la classe de chaque variable du modèle (colonnes cl__<variable>)."""
-    import joblib
-
-    from utils import feature_engineering as fe
-
-    sorties = root / "outputs/scorecard/SA_mono_sans_engagement"
-    etat4 = json.loads(_requis(sorties / "etat_chapitre4.json").read_text(encoding="utf-8"))
-    etat6 = json.loads(_requis(sorties / "etat_chapitre6.json").read_text(encoding="utf-8"))
-    regles = binning.charger_regles(_requis(sorties / "regles_binning.json"))
-    arbres = joblib.load(_requis(sorties / "arbres_interactions.joblib"))
-    grille = pl.read_csv(_requis(sorties / "grille_score.csv"), schema_overrides={"variable": pl.String, "classe": pl.String})
-    chr_sa = binning.charger_regles(_requis(sorties / "regle_chr_SA.json"))
-    taux = _taux_chr("SA", root)
-
-    # Mêmes colonnes et mêmes types que la base de développement du segment (notebook 0)
-    oot = oot_cand.filter(pl.col("segment_lib") == "SA_mono_sans_eng")
-    schema_dev = pl.read_parquet_schema(
-        _requis(root / "data/segments/mono_sans_engagement/base_mono_sans_engagement.parquet"))
-    oot = oot.with_columns([pl.lit(None).alias(c) for c in schema_dev if c not in oot.columns])
-    oot = oot.select([pl.col(c).cast(t, strict=False) for c, t in schema_dev.items()])
-
-    # Mêmes corrections qu'au notebook 2 (SA, partie 0)
-    oot = exploration.nan_to_null(oot)
-    oot = oot.with_columns([pl.when(pl.col(c).is_in(["NaN", "nan", ""])).then(None).otherwise(pl.col(c)).alias(c)
-                            for c, t in oot.schema.items() if t == pl.String])
-    oot = oot.with_columns([pl.col(c).cast(pl.Int64, strict=False).cast(pl.String)
-                            for c in etat4["COLONNES_CATEGORIELLES_NUMERIQUES"] if c in oot.columns])
-    oot = oot.with_columns(fe.en_date(oot, date_col).alias(etat4["DATE_OBS"]))
-
-    # Variables créées (2.4) et croisements par arbres figés sur le train
-    oot = fe.creer_variables(oot, etat4["DATE_OBS"], etat4["COLS_THIN_FILE"])
-    for nom, paire in etat4["INTERACTIONS"].items():
-        oot = fe.appliquer_interaction_arbre(oot, arbres[nom], list(paire), nom)
-
-    # Grille PDO et probabilité du modèle. Classe jamais vue en développement (ex. manquant absent du train) :
-    # classe la plus risquée de la variable, comme pour SM (classe_inconnue="plus_risquee", défaut) ;
-    # classe_inconnue="reference" reproduit l'ancienne règle (classe de référence), pour comparaison.
-    coefs = etat6["coefficients"]
-    score = np.zeros(oot.height)
-    logit = np.full(oot.height, coefs["const"])
-    cl = {}
-    for v in etat6["VARS_FINALES"]:
-        classe = binning.appliquer_regle(oot, v, regles[v])["classe"]
-        cl[f"cl__{v}"] = classe.cast(pl.String)
-        g = grille.filter(pl.col("variable") == v)
-        points = dict(zip(g["classe"].to_list(), g["points_pdo"].cast(pl.Float64).to_list()))
-        reference = etat6["modalites"][v][0]
-        betas = {k: float(coefs.get(f"{v} = {k}", 0.0)) for k in etat6["modalites"][v]}
-        if classe_inconnue == "reference":
-            defaut_points, defaut_beta = points[reference], 0.0
-        else:
-            defaut_points, defaut_beta = min(points.values()), max(betas.values())
-        score += classe.replace_strict(points, default=defaut_points, return_dtype=pl.Float64).to_numpy()
-        logit += classe.replace_strict(betas, default=defaut_beta, return_dtype=pl.Float64).to_numpy()
-
-    classe_chr = binning.appliquer_regle(pl.DataFrame({"score": score}), "score", chr_sa["chr"])["classe"]
-    num_chr = classe_chr.replace_strict(chr_sa["noms"], return_dtype=pl.String).str.extract(r"(\d+)").cast(pl.Int64)
-    res = oot.with_columns(
-        score=pl.Series(score), pd_score=pl.Series(1 / (1 + np.exp(-logit))), chr=num_chr, **cl,
-    ).with_columns(taux_chr=pl.col("chr").replace_strict(taux, return_dtype=pl.Float64))
-    return _standardiser(res, "SA", id_col, date_col, target, list(cl) if classes else [])
+MAP_SEGMENTS = {
+    "SA": "SA_mono_sans_eng",
+    "SB": "SB_mono_avec_eng",
+    "SM": "SM_multi",
+}
+FENETRES_DFO_4_36 = (
+    "Dfo_max_Mm4_Mm6",
+    "Dfo_max_Mm7_Mm9",
+    "Dfo_max_Mm10_Mm12",
+    "Dfo_max_Mm13_Mm18",
+    "Dfo_max_Mm19_Mm24",
+    "Dfo_max_Mm25_Mm36",
+)
 
 
-def scorer_segment_sb(oot_cand: pl.DataFrame, root: Path = Path("."),
-                      id_col: str = "gdt", date_col: str = "datdelhis", target: str = "ddefaut_ndb",
-                      classes: bool = False) -> pl.DataFrame:
-    """Applique la chaîne figée du segment SB (Maxime, notebooks 2 à 4) sur SB_mono_avec_eng.
-    classes=True : garde aussi la classe de chaque variable du modèle (colonnes cl__<variable>)."""
-    oot_sb = oot_cand.filter(pl.col("segment_lib") == "SB_mono_avec_eng")
-
-    if "CODACVPRO_modif" in oot_sb.columns:
-        oot_sb = oot_sb.with_columns(pl.col("CODACVPRO_modif").cast(pl.Int64).cast(pl.String))
-    valeurs_impossibles = {
-        "AGE_PP_EN_MOIS": pl.col("AGE_PP_EN_MOIS") > 110 * 12,
-        "ANCIENNETE_modif": pl.col("ANCIENNETE_modif") > pl.col("AGE_PP_EN_MOIS"),
-        "PART_EPARGNE_DANS_AVOIRS": ~pl.col("PART_EPARGNE_DANS_AVOIRS").is_between(0, 1),
-    }
-    oot_sb = exploration.neutraliser_valeurs(
-        oot_sb, {k: e for k, e in valeurs_impossibles.items() if k in oot_sb.columns}
-    )
-    if "anciennete_jour_sain_M0" in oot_sb.columns:
-        oot_sb = oot_sb.with_columns(pl.col("anciennete_jour_sain_M0").clip(lower_bound=0))
-    dfo_cols = [c for c in oot_sb.columns if c.startswith("Dfo_max") and c != "Dfo_max_Mm4_Mm36"]
-    if dfo_cols:
-        oot_sb = oot_sb.with_columns(Dfo_max_Mm4_Mm36=pl.max_horizontal(dfo_cols))
-    oot_sb = exploration.variables_arrieres(oot_sb)
-    oot_sb = exploration.taux_utilisation_decouvert(oot_sb)
-
-    regles_modele = binning.charger_regles(_requis(root / "outputs/scorecard/regles_modele_SB.json"))
-    grille = pl.read_excel(_requis(root / "outputs/scorecard/grille_SB.xlsx"), sheet_name="SB_Grille")
-    regle_chr = binning.charger_regles(_requis(root / "outputs/chr/regle_chr_SB.json"))["chr"]
-    chr_ref = pl.read_excel(_requis(root / "outputs/chr/chr_SB.xlsx"), sheet_name="SB_CHR_train")
-    numeros_chr = dict(zip(chr_ref["intervalle_score"], chr_ref["chr"]))
-    score = scorecard.appliquer_grille(oot_sb, grille, regles_modele)
-    pd_score = pl.Series("pd_score", scorecard.score_vers_pd(score, 600, 50, 20))
-    cl = {f"cl__{v}": binning.appliquer_regle(oot_sb, v, regles_modele[v])["classe"].cast(pl.String)
-          for v in grille["variable"].unique(maintain_order=True)}
-    res = oot_sb.with_columns(score=score, pd_score=pd_score, **cl)
-    dec = binning.appliquer_regle(res, "score", regle_chr)
-    res = res.with_columns(chr=dec["classe"].replace_strict(numeros_chr, return_dtype=pl.Int64))
-
-    res = res.with_columns(taux_chr=pl.col("chr").replace_strict(_taux_chr("SB", root), return_dtype=pl.Float64))
-    return _standardiser(res, "SB", id_col, date_col, target, list(cl) if classes else [])
-
-
-def _harmoniser_modalites(df: pl.DataFrame, modalites_ref: dict[str, list[str]]) -> pl.DataFrame:
-    """Recode les modalités qualitatives ne différant d'une modalité vue en apprentissage que par la casse
-    ou des espaces en bordure (comme lors de la préparation de SM.2)."""
+def _harmoniser_modalites_strict(df: pl.DataFrame, modalites_ref: dict[str, list[str]]) -> pl.DataFrame:
+    """Harmonise casse et espaces des qualitatives sans altérer les nulls d'origine."""
     exprs = []
     for v, ref in modalites_ref.items():
         if v not in df.columns:
             continue
         ref_str = [str(m) for m in ref]
         cle = {m.strip().lower(): m for m in ref_str}
-        s = pl.col(v).cast(pl.String).fill_null("missing")
+        s = pl.col(v).cast(pl.String)
         e = s.str.strip_chars().str.to_lowercase().replace_strict(cle, default=None)
-        exprs.append(pl.coalesce(pl.when(s.is_in(ref_str)).then(s), e, s).alias(v))
+        exprs.append(
+            pl.when(s.is_null()).then(None)
+            .when(s.is_in(ref_str)).then(s)
+            .otherwise(pl.coalesce(e, s))
+            .alias(v)
+        )
     return df.with_columns(exprs) if exprs else df
 
 
-def scorer_segment_sm(oot_cand: pl.DataFrame, root: Path = Path("."), version: str = "_v2",
+def preparer_variables_unifiees(df: pl.DataFrame) -> pl.DataFrame:
+    """Corrections (2.3) et feature engineering (2.4) identiques au notebook 2 unifié."""
+    if "CODACVPRO_modif" in df.columns:
+        df = df.with_columns(pl.col("CODACVPRO_modif").cast(pl.Int64, strict=False).cast(pl.String))
+    valeurs_impossibles = {
+        "AGE_PP_EN_MOIS": pl.col("AGE_PP_EN_MOIS") > 110 * 12,
+        "ANCIENNETE_modif": pl.col("ANCIENNETE_modif") > pl.col("AGE_PP_EN_MOIS"),
+        "PART_EPARGNE_DANS_AVOIRS": ~pl.col("PART_EPARGNE_DANS_AVOIRS").is_between(0, 1),
+    }
+    df = exploration.neutraliser_valeurs(df, {k: e for k, e in valeurs_impossibles.items() if k in df.columns})
+    if "anciennete_jour_sain_M0" in df.columns:
+        df = df.with_columns(pl.col("anciennete_jour_sain_M0").clip(lower_bound=0))
+    dfo_cols = [c for c in FENETRES_DFO_4_36 if c in df.columns]
+    if dfo_cols:
+        df = df.with_columns(Dfo_max_Mm4_Mm36=pl.max_horizontal(dfo_cols))
+    fen_arr = exploration.FENETRES_ARR_RECENTES + exploration.FENETRES_ARR_ANCIENNES
+    if all(c in df.columns for c in fen_arr):
+        df = exploration.variables_arrieres(df)
+    if {"solde_debiteur", "engagement_DAV"}.issubset(df.columns):
+        df = exploration.taux_utilisation_decouvert(df)
+    return df
+
+
+def scorer_segment_unifie(oot_cand: pl.DataFrame, code: str, root: Path = Path("."),
+                          id_col: str = "gdt", date_col: str = "datdelhis", target: str = "ddefaut_ndb",
+                          score_ref: float = 600, odds_ref: float = 50, pdo: float = 20,
+                          classes: bool = False, classe_inconnue: str = "plus_risquee") -> pl.DataFrame:
+    """Applique la chaîne figée unifiée (méthode SB, notebooks 2 à 4) au segment `code` ('SA', 'SB', 'SM').
+    Modalité qualitative non nulle absente de l'apprentissage ou classe hors grille : affectée par prudence
+    à la classe la plus risquée (points PDO minimaux) si classe_inconnue='plus_risquee'."""
+    if code not in MAP_SEGMENTS:
+        raise ValueError(f"Segment inconnu : {code!r} (attendu parmi {tuple(MAP_SEGMENTS)}).")
+    oot = preparer_variables_unifiees(oot_cand.filter(pl.col("segment_lib") == MAP_SEGMENTS[code]))
+    regles_modele = binning.charger_regles(_requis(root / f"outputs/scorecard/regles_modele_{code}.json"))
+    grille = pl.read_excel(_requis(root / f"outputs/scorecard/grille_{code}.xlsx"), sheet_name=f"{code}_Grille")
+    regle_chr = binning.charger_regles(_requis(root / f"outputs/chr/regle_chr_{code}.json"))["chr"]
+    chr_ref = pl.read_excel(_requis(root / f"outputs/chr/chr_{code}.xlsx"), sheet_name=f"{code}_CHR_train")
+    numeros_chr = dict(zip(chr_ref["intervalle_score"], chr_ref["chr"]))
+
+    quali_ref = {v: list(r["groupes"]) for v, r in regles_modele.items() if r.get("type") == "quali"}
+    oot = _harmoniser_modalites_strict(oot, quali_ref)
+
+    total = np.zeros(oot.height, dtype=float)
+    cl = {}
+    for v in grille["variable"].unique(maintain_order=True):
+        g = grille.filter(pl.col("variable") == v)
+        pts = dict(zip(g["classe"].to_list(), g["points"].cast(pl.Float64).to_list()))
+        pire_classe = min(pts, key=pts.get)
+        classe = binning.appliquer_regle(oot, v, regles_modele[v])["classe"].cast(pl.String)
+        if classe_inconnue == "plus_risquee":
+            if v in quali_ref:
+                brut = oot[v].cast(pl.String)
+                inconnue = brut.is_not_null() & ~brut.is_in(quali_ref[v])
+                classe = pl.select(pl.when(inconnue).then(pl.lit(pire_classe)).otherwise(classe)).to_series()
+            classe = pl.select(pl.when(classe.is_in(list(pts))).then(classe).otherwise(pl.lit(pire_classe))).to_series()
+        total += classe.replace_strict(pts, default=pts[pire_classe], return_dtype=pl.Float64).to_numpy()
+        cl[f"cl__{v}"] = classe
+
+    score = pl.Series("score", total)
+    pd_score = pl.Series("pd_score", scorecard.score_vers_pd(score, score_ref, odds_ref, pdo))
+    res = oot.with_columns(score=score, pd_score=pd_score, **cl)
+    dec = binning.appliquer_regle(res, "score", regle_chr)
+    res = res.with_columns(chr=dec["classe"].replace_strict(numeros_chr, return_dtype=pl.Int64))
+    res = res.with_columns(taux_chr=pl.col("chr").replace_strict(_taux_chr(code, root), return_dtype=pl.Float64))
+    return _standardiser(res, code, id_col, date_col, target, list(cl) if classes else [])
+
+
+def scorer_segment_sa(oot_cand: pl.DataFrame, root: Path = Path("."),
                       id_col: str = "gdt", date_col: str = "datdelhis", target: str = "ddefaut_ndb",
-                      classes: bool = False) -> pl.DataFrame:
-    """Applique la chaîne figée du segment SM comptes joints (Anis, notebooks 2 à 4) sur SM_multi : découpages
-    (SM.4), fusions et grille PDO (SM.5, SM.6), bornes des CHR (SM.7).
-    classes=True : garde aussi la classe de chaque variable du modèle (colonnes cl__<variable>)."""
-    from utils.chr import affecter_chr
+                      classes: bool = False, classe_inconnue: str = "plus_risquee") -> pl.DataFrame:
+    """Alias vers `scorer_segment_unifie` pour le segment SA."""
+    return scorer_segment_unifie(
+        oot_cand, "SA", root=root, id_col=id_col, date_col=date_col,
+        target=target, classes=classes, classe_inconnue=classe_inconnue,
+    )
 
-    oot_sm = oot_cand.filter(pl.col("segment_lib") == "SM_multi")
-    decoupages = json.loads(_requis(root / "outputs/binning/decoupages_joint.json").read_text(encoding="utf-8"))
-    g = json.loads(_requis(root / f"outputs/scorecard/grille_joint{version}.json").read_text(encoding="utf-8"))
-    bornes = json.loads(_requis(root / f"outputs/chr/chr_joint{version}.json").read_text(encoding="utf-8"))["bornes_points"]
-    taux = _taux_chr("SM", root)
-    vars_m = g["variables"]
-    quali = [v for v in vars_m if decoupages[v]["nature"] == "qualitative"]
-    grille = pl.DataFrame(g["grille_pdo"])
 
-    oot_sm = _harmoniser_modalites(oot_sm, {v: list(decoupages[v]["modalites"]) for v in quali})
-    scored = scorecard.scorer_nouvelle_base(oot_sm, decoupages, g["fusions"], grille, quali, "score")
-    chr_arr = affecter_chr(scored["score"], bornes)
-    res = scored.with_columns(
-        pd_score=pl.Series(score_pdo_vers_pd(scored["score"])),
-        chr=pl.Series(chr_arr).cast(pl.Int64),
-        **{f"cl__{v}": pl.col(v).cast(pl.String) for v in vars_m},
-    ).with_columns(taux_chr=pl.col("chr").replace_strict(taux, return_dtype=pl.Float64))
-    return _standardiser(res, "SM", id_col, date_col, target, [f"cl__{v}" for v in vars_m] if classes else [])
+def scorer_segment_sb(oot_cand: pl.DataFrame, root: Path = Path("."),
+                      id_col: str = "gdt", date_col: str = "datdelhis", target: str = "ddefaut_ndb",
+                      classes: bool = False, classe_inconnue: str = "plus_risquee") -> pl.DataFrame:
+    """Alias vers `scorer_segment_unifie` pour le segment SB."""
+    return scorer_segment_unifie(
+        oot_cand, "SB", root=root, id_col=id_col, date_col=date_col,
+        target=target, classes=classes, classe_inconnue=classe_inconnue,
+    )
+
+
+def scorer_segment_sm(oot_cand: pl.DataFrame, root: Path = Path("."),
+                      id_col: str = "gdt", date_col: str = "datdelhis", target: str = "ddefaut_ndb",
+                      classes: bool = False, classe_inconnue: str = "plus_risquee") -> pl.DataFrame:
+    """Alias vers `scorer_segment_unifie` pour le segment SM."""
+    return scorer_segment_unifie(
+        oot_cand, "SM", root=root, id_col=id_col, date_col=date_col,
+        target=target, classes=classes, classe_inconnue=classe_inconnue,
+    )
+
+
+def comparer_baseline_oot(disc_nouvelle: pl.DataFrame, chemin_baseline: Path) -> pl.DataFrame:
+    """Compare la discrimination OOT courante à la sauvegarde de la branche `reunification`."""
+    base = pl.read_excel(_requis(chemin_baseline), sheet_name="Discrimination").select(
+        "segment", "niveau",
+        pl.col("gini").alias("gini_reunif"),
+        pl.col("auc_pr").alias("auc_pr_reunif"),
+        pl.col("auc_pr_norm").alias("auc_pr_norm_reunif"),
+        pl.col("ks").alias("ks_reunif"),
+    )
+    return (
+        disc_nouvelle.select(
+            "segment", "niveau", "n", "n_defaut", "taux_defaut",
+            pl.col("gini").alias("gini_unif"),
+            pl.col("auc_pr").alias("auc_pr_unif"),
+            pl.col("auc_pr_norm").alias("auc_pr_norm_unif"),
+            pl.col("lift_pr").alias("lift_pr_unif"),
+            pl.col("ks").alias("ks_unif"),
+        )
+        .join(base, on=["segment", "niveau"], how="left")
+        .with_columns(
+            delta_gini_pts=(100.0 * (pl.col("gini_unif") - pl.col("gini_reunif"))).round(2),
+            delta_auc_pr_pts=(100.0 * (pl.col("auc_pr_unif") - pl.col("auc_pr_reunif"))).round(2),
+            delta_auc_pr_norm_pts=(100.0 * (pl.col("auc_pr_norm_unif") - pl.col("auc_pr_norm_reunif"))).round(2),
+            delta_ks_pts=(100.0 * (pl.col("ks_unif") - pl.col("ks_reunif"))).round(2),
+        )
+    )
 
 
 # ---------------------------------------------------------------------------
