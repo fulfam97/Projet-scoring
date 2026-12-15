@@ -297,3 +297,9 @@ def split_train_test(df: pl.DataFrame, id_col: str, target: str, strates: list[s
                                stratify=ids["_strate"].to_numpy())
     return df.with_columns(echantillon=pl.when(pl.col(id_col).is_in(test)).then(pl.lit("test")).otherwise(pl.lit("train")))
 
+
+def filtrer_segment(df: pl.DataFrame, code: str, map_segments: dict, col: str = "segment") -> pl.DataFrame:
+    """Sous-population d'un segment ; un libellé None (pseudo-segment SU, sans segmentation)
+    renvoie toute la population."""
+    lib = map_segments[code]
+    return df if lib is None else df.filter(pl.col(col) == lib)

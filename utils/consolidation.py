@@ -135,6 +135,7 @@ MAP_SEGMENTS = {
     "SA": "SA_mono_sans_eng",
     "SB": "SB_mono_avec_eng",
     "SM": "SM_multi",
+    "SU": None,   # sans segmentation : toute la population, segment D4 en variable candidate
 }
 FENETRES_DFO_4_36 = (
     "Dfo_max_Mm4_Mm6",
@@ -192,12 +193,16 @@ def scorer_segment_unifie(oot_cand: pl.DataFrame, code: str, root: Path = Path("
                           id_col: str = "gdt", date_col: str = "datdelhis", target: str = "ddefaut_ndb",
                           score_ref: float = 600, odds_ref: float = 50, pdo: float = 20,
                           classes: bool = False, classe_inconnue: str = "plus_risquee") -> pl.DataFrame:
-    """Applique la chaîne figée unifiée (méthode SB, notebooks 2 à 4) au segment `code` ('SA', 'SB', 'SM').
+    """Applique la chaîne figée unifiée (méthode SB, notebooks 2 à 4) au segment `code` ('SA', 'SB', 'SM',
+    ou 'SU' pour le modèle sans segmentation, appliqué à toute la population).
     Modalité qualitative non nulle absente de l'apprentissage ou classe hors grille : affectée par prudence
     à la classe la plus risquée (points PDO minimaux) si classe_inconnue='plus_risquee'."""
     if code not in MAP_SEGMENTS:
         raise ValueError(f"Segment inconnu : {code!r} (attendu parmi {tuple(MAP_SEGMENTS)}).")
-    oot = preparer_variables_unifiees(oot_cand.filter(pl.col("segment_lib") == MAP_SEGMENTS[code]))
+    lib = MAP_SEGMENTS[code]
+    perim = oot_cand if lib is None else oot_cand.filter(pl.col("segment_lib") == lib)
+    # `segment` : libellé D4, variable candidate du modèle sans segmentation (SU)
+    oot = preparer_variables_unifiees(perim.with_columns(segment=pl.col("segment_lib")))
     regles_modele = binning.charger_regles(_requis(root / f"outputs/scorecard/regles_modele_{code}.json"))
     grille = pl.read_excel(_requis(root / f"outputs/scorecard/grille_{code}.xlsx"), sheet_name=f"{code}_Grille")
     regle_chr = binning.charger_regles(_requis(root / f"outputs/chr/regle_chr_{code}.json"))["chr"]

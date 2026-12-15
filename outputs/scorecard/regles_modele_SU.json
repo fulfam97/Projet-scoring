@@ -1,0 +1,122 @@
+{
+  "ARR_GDT": {
+    "type": "num",
+    "bornes": [
+      44.0
+    ],
+    "missing": "]44 ; +inf]",
+    "methode": "arbre + regroupement"
+  },
+  "CRTAD_AG_NBJDE_BB": {
+    "type": "num",
+    "bornes": [
+      4.8,
+      82.0
+    ],
+    "missing": "]82 ; +inf]",
+    "methode": "arbre + regroupement"
+  },
+  "CRTAE_AG_SLDEPA": {
+    "type": "num",
+    "bornes": [
+      5700.0,
+      52000.0
+    ],
+    "missing": "]-inf ; 5700]",
+    "methode": "xgb + regroupement"
+  },
+  "ARR_TENDANCE": {
+    "type": "quali",
+    "groupes": {
+      "ancien_seul": "G2",
+      "aucun": "G1",
+      "recent_seul": "G3",
+      "recurrent": "G3"
+    },
+    "ordre": [
+      "G1",
+      "G2",
+      "G3"
+    ],
+    "missing": "G2",
+    "methode": "modalites"
+  },
+  "CAUSE_SAIN_M0": {
+    "type": "quali",
+    "groupes": {
+      "eer": "G1",
+      "exception": "G1",
+      "fin de contagion": "G2",
+      "retour en sain": "G2"
+    },
+    "ordre": [
+      "G1",
+      "G2"
+    ],
+    "missing": "G1",
+    "methode": "modalites"
+  },
+  "CRTAD_AG_MVTAFF_IND_0010": {
+    "type": "num",
+    "bornes": [
+      850.0,
+      170000.0
+    ],
+    "missing": "]-inf ; 850]",
+    "methode": "xgb"
+  },
+  "CODITDBDF_PAR": {
+    "type": "quali",
+    "groupes": {
+      "0000": "G1",
+      "0002": "G2"
+    },
+    "ordre": [
+      "G1",
+      "G2"
+    ],
+    "missing": "G2",
+    "methode": "modalites"
+  },
+  "TX_UTIL_DAV": {
+    "type": "num",
+    "bornes": [
+      12.0
+    ],
+    "missing": "]12 ; +inf]",
+    "methode": "quantiles + regroupement"
+  },
+  "nb_CB_diff": {
+    "type": "num",
+    "bornes": [
+      0.0
+    ],
+    "missing": "]-inf ; 0]",
+    "methode": "modalites"
+  },
+  "anciennete_jour_sain_M0": {
+    "type": "num",
+    "bornes": [
+      480.0,
+      1400.0,
+      3900.0
+    ],
+    "missing": "]3900 ; +inf]"
+  },
+  "solde_DAV_moyen": {
+    "type": "num",
+    "bornes": [
+      150.0,
+      770.0
+    ],
+    "missing": "]-inf ; 150]",
+    "methode": " + regroupement + regroupement"
+  },
+  "horsbilan": {
+    "type": "num",
+    "bornes": [
+      200.0
+    ],
+    "missing": "]-inf ; 200]"
+  }
+}

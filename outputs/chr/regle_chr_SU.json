@@ -1,0 +1,14 @@
+{
+  "chr": {
+    "type": "num",
+    "bornes": [
+      588.5,
+      610.5,
+      627.5,
+      652.5,
+      674.5
+    ],
+    "missing": null,
+    "methode": "optbinning max=6"
+  }
+}

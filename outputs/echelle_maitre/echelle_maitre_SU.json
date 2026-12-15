@@ -1,0 +1,84 @@
+{
+  "segment": "SU",
+  "source": "taux de défaut observé par CHR sur l'apprentissage (échelle maître directe, sans calibration ch. 8)",
+  "bornes_echelle": [
+    0.0005,
+    0.001,
+    0.002,
+    0.004,
+    0.008,
+    0.016,
+    0.032,
+    0.064,
+    0.128,
+    0.256
+  ],
+  "classes": [
+    {
+      "segment": "SU",
+      "chr": 1,
+      "intervalle_score": "]674.5 ; +inf]",
+      "n": 79193,
+      "n_defaut": 38,
+      "taux_defaut": 0.00047984038993345373,
+      "grade": 1,
+      "pd_min": 0.0,
+      "pd_max": 0.0005
+    },
+    {
+      "segment": "SU",
+      "chr": 2,
+      "intervalle_score": "]652.5 ; 674.5]",
+      "n": 38086,
+      "n_defaut": 58,
+      "taux_defaut": 0.0015228692958042325,
+      "grade": 3,
+      "pd_min": 0.001,
+      "pd_max": 0.002
+    },
+    {
+      "segment": "SU",
+      "chr": 3,
+      "intervalle_score": "]627.5 ; 652.5]",
+      "n": 33934,
+      "n_defaut": 161,
+      "taux_defaut": 0.004744504037248777,
+      "grade": 5,
+      "pd_min": 0.004,
+      "pd_max": 0.008
+    },
+    {
+      "segment": "SU",
+      "chr": 4,
+      "intervalle_score": "]610.5 ; 627.5]",
+      "n": 12649,
+      "n_defaut": 167,
+      "taux_defaut": 0.013202624713416081,
+      "grade": 6,
+      "pd_min": 0.008,
+      "pd_max": 0.016
+    },
+    {
+      "segment": "SU",
+      "chr": 5,
+      "intervalle_score": "]588.5 ; 610.5]",
+      "n": 10342,
+      "n_defaut": 257,
+      "taux_defaut": 0.024850125701024947,
+      "grade": 7,
+      "pd_min": 0.016,
+      "pd_max": 0.032
+    },
+    {
+      "segment": "SU",
+      "chr": 6,
+      "intervalle_score": "]-inf ; 588.5]",
+      "n": 10365,
+      "n_defaut": 925,
+      "taux_defaut": 0.08924264351181863,
+      "grade": 9,
+      "pd_min": 0.064,
+      "pd_max": 0.128
+    }
+  ]
+}
