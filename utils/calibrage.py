@@ -1,169 +1,313 @@
 """
-Quantification du risque (chapitre 8) : calibrage des PD par classe homogène de risque, vérification,
-marge de prudence (MoC) et échelle maître. Fonctions indépendantes du segment : elles s'appliquent aux CHR
-de tous les segments rassemblées au format commun (segment, score, pd_score, chr).
+Calibrage (ch. 8) : du score et des CHR à la PD réglementaire.
+
+Niveau retenu : la CHR de chaque segment (unité homogène de risque, ch. 7). La PD calibrée de chaque CHR
+la rattache ensuite à l'échelle maître commune (7.5), qui n'est plus qu'une grille de bornes de PD.
+
+- 8.4 : taux de défaut par période et Long Run Average (LRA) ;
+- 8.5 : méthodes de calibrage (fréquence observée, LRA, régression logistique, recalage de l'intercept,
+  régression isotone, approche bayésienne / crédibilité) ;
+- 8.6 : vérification (Brier et décomposition de Murphy, tests binomial et de Jeffreys, Hosmer-Lemeshow,
+  diagramme de calibration) ;
+- PD finale : LRA de chaque CHR rendu croissant avec la CHR, puis grade de l'échelle maître.
+  Le Margin of Conservatism (8.7) n'est pas appliqué.
+
+Toutes les fonctions prennent un DataFrame polars au format commun des notebooks 5 et 6 (une ligne par dossier
+et par date) ; les noms de colonnes sont des paramètres.
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import numpy as np
 import polars as pl
+from scipy import optimize, stats
+from sklearn.isotonic import IsotonicRegression
+from sklearn.linear_model import LogisticRegression
+
+from utils.echelle_maitre import BORNES_ECHELLE, affecter_grade, echelle_maitre
+
+EPS = 1e-6
+
+
+def _logit(p) -> np.ndarray:
+    p = np.clip(np.asarray(p, dtype=float), EPS, 1 - EPS)
+    return np.log(p / (1 - p))
+
+
+def _sigmoide(x) -> np.ndarray:
+    return 1.0 / (1.0 + np.exp(-np.asarray(x, dtype=float)))
 
 
 # ---------------------------------------------------------------------------
-# Méthodes de calibrage (8.4, 8.5)
+# 8.4 — Taux de défaut par période et Long Run Average
 # ---------------------------------------------------------------------------
 
-def pd_par_methode(df: pl.DataFrame, target: str, date: str, score: str = "score", pd_col: str = "pd_score",
-                   chr_col: str = "chr", poids_prior: float = 1000.0) -> pl.DataFrame:
-    """PD de chaque CHR selon plusieurs méthodes, estimées sur `df` :
-    - frequence : taux de défaut observé de la classe ;
-    - moyenne_mensuelle : moyenne des taux de défaut mensuels (chaque mois pèse autant : approximation
-      d'une moyenne dans le temps, 8.4) ;
-    - logistique : recalibration logistique du score (défaut ~ score), PD moyenne de la classe ;
-    - isotone : régression isotone (décroissante) du défaut sur le score, PD moyenne de la classe ;
-    - bayesien : crédibilité Bêta-binomiale ; la PD du modèle (pd_score moyen de la classe) sert d'a priori
-      avec un poids équivalent à `poids_prior` observations : PD = (défauts + poids × PD_modèle) / (n + poids).
-      Une classe avec peu de défauts est rapprochée de la PD du modèle."""
-    import statsmodels.api as sm
-    from sklearn.isotonic import IsotonicRegression
-
-    y, s = df[target].to_numpy().astype(float), df[score].to_numpy().astype(float)
-    logit = sm.Logit(y, sm.add_constant(s)).fit(disp=0)
-    iso = IsotonicRegression(increasing=False, out_of_bounds="clip").fit(s, y)
-    d = df.select(chr_col, target, date, pd_col).with_columns(
-        p_logit=pl.Series(np.asarray(logit.predict(sm.add_constant(s)))), p_iso=pl.Series(iso.predict(s)))
-    mensuel = d.group_by(chr_col, date).agg(pl.col(target).mean().alias("t")).group_by(chr_col).agg(
-        moyenne_mensuelle=pl.col("t").mean())
-    t = d.group_by(chr_col).agg(
-        n=pl.len(), n_defaut=pl.col(target).sum(), frequence=pl.col(target).mean(),
-        pd_modele=pl.col(pd_col).mean(), logistique=pl.col("p_logit").mean(), isotone=pl.col("p_iso").mean(),
-    ).join(mensuel, on=chr_col).sort(chr_col)
-    return t.with_columns(bayesien=(pl.col("n_defaut") + poids_prior * pl.col("pd_modele")) / (pl.col("n") + poids_prior)
-                          ).select(chr_col, "n", "n_defaut", "pd_modele", "frequence", "moyenne_mensuelle",
-                                   "logistique", "isotone", "bayesien")
+def taux_par_periode(df: pl.DataFrame, groupe: list[str], date_col: str = "datdelhis",
+                     target: str = "ddefaut_ndb") -> pl.DataFrame:
+    """Effectif, nombre de défauts et taux de défaut par groupe et par mois."""
+    return (
+        df.with_columns(pl.col(date_col).cast(pl.Date).dt.truncate("1mo").alias("periode"))
+        .group_by([*groupe, "periode"])
+        .agg(n=pl.len(), n_defaut=pl.col(target).sum())
+        .with_columns(taux=pl.col("n_defaut") / pl.col("n"))
+        .sort([*groupe, "periode"])
+    )
 
 
-METHODES_CALIBRAGE = ("frequence", "moyenne_mensuelle", "logistique", "isotone", "bayesien")
-
-
-def appliquer_pd(df: pl.DataFrame, table: pl.DataFrame, colonne: str, chr_col: str = "chr") -> np.ndarray:
-    """PD de chaque ligne : PD de sa classe selon la colonne choisie de la table de calibrage."""
-    return df[chr_col].replace_strict(dict(zip(table[chr_col], table[colonne])), return_dtype=pl.Float64).to_numpy()
+def long_run_average(df: pl.DataFrame, groupe: list[str], date_col: str = "datdelhis",
+                     target: str = "ddefaut_ndb") -> pl.DataFrame:
+    """LRA de chaque groupe : moyenne simple des taux de défaut mensuels (chaque période pèse autant,
+    quel que soit son effectif). Donne aussi la fréquence observée sur toute la période (`taux_global`)
+    et la dispersion des taux mensuels."""
+    mensuel = taux_par_periode(df, groupe, date_col, target)
+    return (
+        mensuel.group_by(groupe)
+        .agg(
+            n_periodes=pl.len(),
+            n=pl.col("n").sum(),
+            n_defaut=pl.col("n_defaut").sum(),
+            lra=pl.col("taux").mean(),
+            ecart_type_mensuel=pl.col("taux").std(),
+            taux_min=pl.col("taux").min(),
+            taux_max=pl.col("taux").max(),
+        )
+        .with_columns(taux_global=pl.col("n_defaut") / pl.col("n"))
+        .sort(groupe)
+    )
 
 
 # ---------------------------------------------------------------------------
-# Vérification du calibrage (8.6)
+# 8.5 — Méthodes de calibrage
 # ---------------------------------------------------------------------------
 
-def brier_murphy(y, pd_pred, classes) -> dict:
-    """Score de Brier = moyenne de (PD − défaut)² (plus faible = meilleur) et décomposition de Murphy, exacte
-    quand la PD est constante par classe : Brier = fiabilité − résolution + incertitude.
-    - fiabilité : écart entre PD et taux observé par classe (0 = calibrage parfait) ;
-    - résolution : écart des taux observés des classes au taux moyen (élevée = classes bien différenciées) ;
-    - incertitude : o(1 − o), propre à l'échantillon, ne dépend pas du modèle."""
-    d = pl.DataFrame({"y": np.asarray(y, dtype=float), "p": np.asarray(pd_pred, dtype=float), "c": np.asarray(classes)})
-    o, N = d["y"].mean(), d.height
-    g = d.group_by("c").agg(n=pl.len(), pk=pl.col("p").mean(), ok=pl.col("y").mean())
-    fiab = float((g["n"] * (g["pk"] - g["ok"]) ** 2).sum() / N)
-    reso = float((g["n"] * (g["ok"] - o) ** 2).sum() / N)
-    return {"brier": float(((d["p"] - d["y"]) ** 2).mean()), "fiabilite": fiab, "resolution": reso,
-            "incertitude": float(o * (1 - o))}
+def ajuster_logit_score(pd_score, y):
+    """Régression logistique de la cible sur le logit de la probabilité du modèle (recalibrage de Platt).
+    Renvoie une fonction pd_score -> PD calibrée."""
+    x = _logit(pd_score).reshape(-1, 1)
+    lr = LogisticRegression(C=1e6, max_iter=1000).fit(x, np.asarray(y, dtype=int))
+    return lambda p: lr.predict_proba(_logit(p).reshape(-1, 1))[:, 1]
 
 
-def test_jeffreys(n, n_defaut, pd_pred) -> np.ndarray:
-    """Test de Jeffreys (validation des PD, usage BCE) : p-value unilatérale = P(PD réelle ≤ PD estimée) sous la loi
-    a posteriori Bêta(défauts + ½, n − défauts + ½). Une p-value faible (< 5 %) indique une PD sous-estimée."""
-    from scipy.stats import beta
-
-    n, d = np.asarray(n, dtype=float), np.asarray(n_defaut, dtype=float)
-    return beta.cdf(np.asarray(pd_pred, dtype=float), d + 0.5, n - d + 0.5)
-
-
-def verifier_calibrage(df: pl.DataFrame, table: pl.DataFrame, target: str, chr_col: str = "chr",
-                       methodes: tuple[str, ...] = METHODES_CALIBRAGE) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """Vérification de chaque méthode sur `df` (le test) : Brier et décomposition de Murphy par méthode, et par
-    classe le taux observé, la PD de chaque méthode et la p-value du test de Jeffreys."""
-    y = df[target].to_numpy()
-    globaux = pl.DataFrame([{"methode": m, **brier_murphy(y, appliquer_pd(df, table, m, chr_col), df[chr_col])}
-                            for m in methodes])
-    obs = df.group_by(chr_col).agg(n=pl.len(), n_defaut=pl.col(target).sum(), taux_observe=pl.col(target).mean())
-    par_classe = obs.join(table.select(chr_col, *methodes), on=chr_col).sort(chr_col)
-    par_classe = par_classe.with_columns(**{f"p_jeffreys_{m}": pl.Series(test_jeffreys(par_classe["n"], par_classe["n_defaut"], par_classe[m]))
-                                            for m in methodes})
-    return globaux.sort("brier"), par_classe
+def recaler_intercept(pd, cible: float) -> tuple[np.ndarray, float]:
+    """Correction de l'intercept (1.3) : décale le logit de toutes les PD d'une même constante pour que
+    leur moyenne soit égale à `cible` (par exemple le LRA du segment). L'ordre des PD est conservé.
+    Renvoie les PD recalées et le décalage appliqué."""
+    z = _logit(pd)
+    delta = optimize.brentq(lambda d: _sigmoide(z + d).mean() - cible, -20, 20)
+    return _sigmoide(z + delta), float(delta)
 
 
-def diagramme_calibration(par_classe: pl.DataFrame, methodes: tuple[str, ...], titre: str = "", ax=None):
-    """Diagramme de calibration : taux observé par classe (avec intervalle de Wilson à 95 %) contre PD de chaque
-    méthode, en échelle logarithmique. Un calibrage parfait place les points sur la diagonale."""
-    import matplotlib.pyplot as plt
+def ajuster_isotone(score, y):
+    """Régression isotone de la cible sur le score (PD croissante avec le score).
+    Renvoie une fonction score -> PD calibrée."""
+    iso = IsotonicRegression(increasing=True, out_of_bounds="clip", y_min=EPS, y_max=1 - EPS)
+    iso.fit(np.asarray(score, dtype=float), np.asarray(y, dtype=float))
+    return lambda s: iso.predict(np.asarray(s, dtype=float))
 
-    if ax is None:
-        _, ax = plt.subplots(figsize=(6, 6))
-    n, d = par_classe["n"].to_numpy(), par_classe["n_defaut"].to_numpy()
-    p = par_classe["taux_observe"].to_numpy()
-    z = 1.96
-    centre = (p + z ** 2 / (2 * n)) / (1 + z ** 2 / n)
-    demi = z * np.sqrt(p * (1 - p) / n + z ** 2 / (4 * n ** 2)) / (1 + z ** 2 / n)
-    for m in methodes:
-        x = par_classe[m].to_numpy()
-        ax.errorbar(x, p, yerr=[p - np.maximum(centre - demi, 1e-5), centre + demi - p], fmt="o", capsize=3, label=m)
-    lim = [max(1e-4, min(p.min(), par_classe.select(methodes).min().min_horizontal()[0]) / 2), min(1, p.max() * 2)]
-    ax.plot(lim, lim, linestyle="--", color="grey")
-    ax.set(xscale="log", yscale="log", xlabel="PD calibrée", ylabel="taux de défaut observé (IC 95 %)",
-           title=titre or "Diagramme de calibration")
-    ax.legend(fontsize=8)
+
+def pd_bayesienne(n_defaut, n, pd_prior, force: float) -> np.ndarray:
+    """Estimateur bayésien (loi a priori bêta) ou de crédibilité : (d + k·PD_prior) / (n + k).
+    `force` (k) est le nombre d'observations « équivalentes » donné à l'a priori : plus la classe est petite,
+    plus sa PD est ramenée vers `pd_prior`."""
+    n_defaut, n = np.asarray(n_defaut, dtype=float), np.asarray(n, dtype=float)
+    return (n_defaut + force * np.asarray(pd_prior, dtype=float)) / (n + force)
+
+
+def forcer_monotonie(pd, poids=None) -> np.ndarray:
+    """Rend une suite de PD croissante dans l'ordre donné (CHR 1, 2, ...) par regroupement des classes
+    voisines qui ne respectent pas l'ordre (pool adjacent violators), pondéré par `poids`."""
+    pd = np.asarray(pd, dtype=float)
+    iso = IsotonicRegression(increasing=True)
+    return iso.fit_transform(np.arange(len(pd)), pd, sample_weight=poids)
+
+
+def table_methodes(df: pl.DataFrame, segment_col: str = "segment", classe_col: str = "chr",
+                   date_col: str = "datdelhis", target: str = "ddefaut_ndb",
+                   pd_col: str = "pd_score", score_col: str = "pd_score",
+                   force_bayes: float = 1000.0) -> tuple[pl.DataFrame, dict]:
+    """PD de chaque classe (segment × CHR) selon les méthodes de 8.5, estimées sur `df` :
+    - `freq_observee` : taux de défaut sur toute la période ;
+    - `lra` : moyenne des taux mensuels ;
+    - `logit` : régression logistique sur le logit de `pd_col`, moyenne par classe ;
+    - `logit_recale_lra` : PD du modèle recalées (intercept) sur le LRA du segment, moyenne par classe ;
+    - `isotone` : régression isotone sur `score_col`, moyenne par classe ;
+    - `bayes_lra` : LRA de la classe ramené vers le LRA du segment (force `force_bayes`).
+    Renvoie la table et les fonctions ajustées par segment (pour les appliquer à une autre base)."""
+    groupe = [segment_col, classe_col]
+    lra_cl = long_run_average(df, groupe, date_col, target)
+    lra_seg = long_run_average(df, [segment_col], date_col, target).select(
+        segment_col, pl.col("lra").alias("lra_segment"))
+
+    morceaux, modeles = [], {}
+    for seg in df[segment_col].unique().sort().to_list():
+        d = df.filter(pl.col(segment_col) == seg)
+        y = d[target].to_numpy()
+        f_logit = ajuster_logit_score(d[pd_col].to_numpy(), y)
+        f_iso = ajuster_isotone(d[score_col].to_numpy(), y)
+        cible = float(lra_seg.filter(pl.col(segment_col) == seg)["lra_segment"][0])
+        p_recale, delta = recaler_intercept(d[pd_col].to_numpy(), cible)
+        modeles[seg] = {"logit": f_logit, "isotone": f_iso, "delta_intercept": delta, "lra_segment": cible}
+        morceaux.append(d.select(groupe).with_columns(
+            p_logit=pl.Series(f_logit(d[pd_col].to_numpy())),
+            p_recale=pl.Series(p_recale),
+            p_iso=pl.Series(f_iso(d[score_col].to_numpy())),
+        ))
+    indiv = pl.concat(morceaux).group_by(groupe).agg(
+        logit=pl.col("p_logit").mean(),
+        logit_recale_lra=pl.col("p_recale").mean(),
+        isotone=pl.col("p_iso").mean(),
+    )
+    t = (
+        lra_cl.join(lra_seg, on=segment_col, how="left")
+        .join(indiv, on=groupe, how="left")
+        .with_columns(freq_observee=pl.col("taux_global"))
+        .sort(groupe)
+    )
+    t = t.with_columns(bayes_lra=pl.Series(pd_bayesienne(
+        t["lra"].to_numpy() * t["n"].to_numpy(), t["n"].to_numpy(), t["lra_segment"].to_numpy(), force_bayes)))
+    cols = [*groupe, "n_periodes", "n", "n_defaut", "freq_observee", "lra", "logit",
+            "logit_recale_lra", "isotone", "bayes_lra", "lra_segment", "ecart_type_mensuel", "taux_min", "taux_max"]
+    return t.select(cols), modeles
+
+
+def appliquer_pd_classes(df: pl.DataFrame, table: pl.DataFrame, colonnes: list[str],
+                         groupe: list[str] = ("segment", "chr")) -> pl.DataFrame:
+    """Ajoute à chaque dossier la PD de sa classe pour chacune des `colonnes` de `table`."""
+    groupe = list(groupe)
+    return df.join(table.select([*groupe, *colonnes]), on=groupe, how="left")
+
+
+# ---------------------------------------------------------------------------
+# 8.6 — Vérifier le calibrage
+# ---------------------------------------------------------------------------
+
+def brier_murphy(y, p) -> dict:
+    """Brier score et décomposition de Murphy : BS = fiabilité − résolution + incertitude.
+    Les groupes de la décomposition sont les valeurs distinctes de PD (une par classe) : l'identité est alors
+    exacte. Fiabilité faible = PD proches des taux observés ; résolution forte = classes bien séparées."""
+    y, p = np.asarray(y, dtype=float), np.asarray(p, dtype=float)
+    n, o_bar = len(y), y.mean()
+    valeurs, inv = np.unique(p, return_inverse=True)
+    n_k = np.bincount(inv)
+    o_k = np.bincount(inv, weights=y) / n_k
+    fiab = float(np.sum(n_k * (valeurs - o_k) ** 2) / n)
+    reso = float(np.sum(n_k * (o_k - o_bar) ** 2) / n)
+    incert = float(o_bar * (1 - o_bar))
+    return {"brier": float(np.mean((p - y) ** 2)), "fiabilite": fiab, "resolution": reso,
+            "incertitude": incert, "n_groupes": int(len(valeurs))}
+
+
+def evaluer_methodes(df: pl.DataFrame, colonnes: list[str], target: str = "ddefaut_ndb",
+                     segment_col: str = "segment") -> pl.DataFrame:
+    """Brier, décomposition de Murphy et écart de niveau (PD moyenne − taux observé) de chaque colonne de PD,
+    par segment et sur le portefeuille."""
+    lignes = []
+    for seg in [*df[segment_col].unique().sort().to_list(), "Portefeuille"]:
+        d = df if seg == "Portefeuille" else df.filter(pl.col(segment_col) == seg)
+        y = d[target].to_numpy()
+        for c in colonnes:
+            p = d[c].to_numpy()
+            lignes.append({"segment": seg, "methode": c, **brier_murphy(y, p),
+                           "pd_moyenne": float(p.mean()), "taux_observe": float(y.mean()),
+                           "ecart_niveau": float(p.mean() - y.mean())})
+    return pl.DataFrame(lignes)
+
+
+def _wilson(d, n, z: float = 1.96):
+    d, n = np.asarray(d, dtype=float), np.maximum(np.asarray(n, dtype=float), 1)
+    p = d / n
+    c = (p + z ** 2 / (2 * n)) / (1 + z ** 2 / n)
+    h = z * np.sqrt(p * (1 - p) / n + z ** 2 / (4 * n ** 2)) / (1 + z ** 2 / n)
+    return c - h, c + h
+
+
+def test_binomial(n_defaut, n, pd) -> np.ndarray:
+    """p-value unilatérale H0 « la PD n'est pas sous-estimée » : P(D ≥ d) sous Binomiale(n, PD)."""
+    return stats.binom.sf(np.asarray(n_defaut) - 1, np.asarray(n), np.asarray(pd, dtype=float))
+
+
+def test_jeffreys(n_defaut, n, pd) -> np.ndarray:
+    """Test de Jeffreys (BCE) : p-value = F_Beta(d + 1/2, n − d + 1/2)(PD).
+    Petite p-value = taux observé nettement au-dessus de la PD (PD sous-estimée)."""
+    d, n = np.asarray(n_defaut, dtype=float), np.asarray(n, dtype=float)
+    return stats.beta.cdf(np.asarray(pd, dtype=float), d + 0.5, n - d + 0.5)
+
+
+def table_backtest(df: pl.DataFrame, groupe: list[str], pd_col: str, target: str = "ddefaut_ndb",
+                   seuils: tuple[float, float] = (0.05, 0.01)) -> pl.DataFrame:
+    """Pour chaque groupe : effectif, défauts, taux observé et IC de Wilson, PD moyenne, tests binomial et de
+    Jeffreys, et feu (vert : p ≥ 5 % ; orange : 1 % ≤ p < 5 % ; rouge : p < 1 %, sur Jeffreys)."""
+    t = df.group_by(groupe).agg(
+        n=pl.len(), n_defaut=pl.col(target).sum(), pd_moyenne=pl.col(pd_col).mean()
+    ).sort(groupe)
+    d, n, p = t["n_defaut"].to_numpy(), t["n"].to_numpy(), t["pd_moyenne"].to_numpy()
+    bas, haut = _wilson(d, n)
+    pj = test_jeffreys(d, n, p)
+    feu = np.where(pj >= seuils[0], "vert", np.where(pj >= seuils[1], "orange", "rouge"))
+    return t.with_columns(
+        taux_observe=pl.Series(d / n), ic_bas=pl.Series(bas), ic_haut=pl.Series(haut),
+        p_binomial=pl.Series(test_binomial(d, n, p)), p_jeffreys=pl.Series(pj), feu=pl.Series(feu),
+    ).select([*groupe, "n", "n_defaut", "pd_moyenne", "taux_observe", "ic_bas", "ic_haut",
+              "p_binomial", "p_jeffreys", "feu"])
+
+
+def hosmer_lemeshow(table: pl.DataFrame, estime_sur_meme_base: bool = False) -> dict:
+    """Test de Hosmer-Lemeshow sur une table de backtest (une ligne par classe) :
+    χ² = Σ (d − n·PD)² / (n·PD·(1 − PD)). Degrés de liberté : nombre de classes (validation sur une autre base)
+    ou nombre de classes − 2 (PD estimées sur la même base)."""
+    d, n, p = (table[c].to_numpy().astype(float) for c in ("n_defaut", "n", "pd_moyenne"))
+    p = np.clip(p, EPS, 1 - EPS)
+    chi2 = float(np.sum((d - n * p) ** 2 / (n * p * (1 - p))))
+    ddl = len(d) - 2 if estime_sur_meme_base else len(d)
+    return {"chi2": chi2, "ddl": ddl, "p_value": float(stats.chi2.sf(chi2, max(ddl, 1)))}
+
+
+def plot_calibration(table: pl.DataFrame, ax, titre: str = "", etiquette=None, echelle_log: bool = True):
+    """Diagramme de calibration : taux observé (IC de Wilson) contre PD moyenne, une marque par classe."""
+    x, y = table["pd_moyenne"].to_numpy(), table["taux_observe"].to_numpy()
+    err = np.vstack([y - table["ic_bas"].to_numpy(), table["ic_haut"].to_numpy() - y])
+    ax.errorbar(x, y, yerr=np.clip(err, 0, None), fmt="o", capsize=3)
+    if etiquette is not None:
+        for xi, yi, e in zip(x, y, table[etiquette].to_list()):
+            ax.annotate(str(e), (xi, yi), textcoords="offset points", xytext=(4, 4), fontsize=8)
+    lim = [min(x.min(), max(y.min(), EPS)) * 0.7, max(x.max(), y.max()) * 1.4]
+    ax.plot(lim, lim, ls="--", color="grey", lw=1)
+    if echelle_log:
+        ax.set_xscale("log"); ax.set_yscale("log")
+    ax.set_xlabel("PD calibrée"); ax.set_ylabel("Taux de défaut observé"); ax.set_title(titre)
     return ax
 
 
 # ---------------------------------------------------------------------------
-# Marge de prudence et PD réglementaire (8.7)
+# PD finale et échelle maître
 # ---------------------------------------------------------------------------
 
-def moc_a_cycle(df: pl.DataFrame, target: str, date: str) -> dict:
-    """MoC de catégorie A liée à l'absence de cycle économique complet (une seule année de défauts) :
-    ajout relatif = taux de défaut du mois le plus défavorable / taux moyen − 1, mesuré au niveau du segment."""
-    m = df.group_by(date).agg(pl.col(target).mean().alias("t")).sort(date)
-    moyen = float(df[target].mean())
-    return {"taux_moyen": moyen, "taux_pire_mois": float(m["t"].max()), "moc_a_relative": float(m["t"].max() / moyen - 1),
-            "taux_par_mois": dict(zip([str(x) for x in m[date]], m["t"].to_list()))}
+def monotonie_par_segment(table: pl.DataFrame, pd_col: str, nom: str, segment_col: str = "segment",
+                          classe_col: str = "chr") -> pl.DataFrame:
+    """Ajoute la colonne `nom` : `pd_col` rendue croissante avec la CHR dans chaque segment
+    (`forcer_monotonie`, pondérée par l'effectif `n`)."""
+    morceaux = []
+    for s in table[segment_col].unique(maintain_order=True).to_list():
+        d = table.filter(pl.col(segment_col) == s).sort(classe_col)
+        morceaux.append(d.with_columns(pl.Series(nom, forcer_monotonie(d[pd_col].to_numpy(), d["n"].to_numpy()))))
+    return pl.concat(morceaux)
 
 
-def moc_c_jeffreys(n, n_defaut, pd_pred, niveau: float = 0.90) -> np.ndarray:
-    """MoC de catégorie C (erreur d'estimation) : écart, s'il est positif, entre le quantile `niveau` de la loi
-    a posteriori Bêta(défauts + ½, n − défauts + ½) et la PD estimée."""
-    from scipy.stats import beta
-
-    n, d = np.asarray(n, dtype=float), np.asarray(n_defaut, dtype=float)
-    return np.maximum(beta.ppf(niveau, d + 0.5, n - d + 0.5) - np.asarray(pd_pred, dtype=float), 0.0)
-
-
-def pd_reglementaire(table: pl.DataFrame, colonne: str, moc_a_relative: float, niveau_c: float = 0.90,
-                     plancher: float = 0.0005, chr_col: str = "chr") -> pl.DataFrame:
-    """PD finale par classe : PD calibrée (meilleure estimation) × (1 + MoC A) + MoC C, puis plancher réglementaire
-    (0,05 % pour la clientèle de détail) et contrôle de la monotonie (une classe plus risquée ne peut avoir une
-    PD inférieure à la précédente)."""
-    t = table.sort(chr_col)
-    moc_c = moc_c_jeffreys(t["n"], t["n_defaut"], t[colonne], niveau_c)
-    t = t.select(chr_col, "n", "n_defaut", pl.col(colonne).alias("pd_estimee")).with_columns(
-        moc_a=pl.col("pd_estimee") * moc_a_relative, moc_c=pl.Series(moc_c))
-    t = t.with_columns(pd_avant_plancher=pl.col("pd_estimee") + pl.col("moc_a") + pl.col("moc_c"))
-    return t.with_columns(pd_finale=pl.max_horizontal(pl.col("pd_avant_plancher"), pl.lit(plancher)).cum_max())
+def rattacher_echelle(table: pl.DataFrame, pd_col: str = "pd_finale",
+                      bornes: list[float] = BORNES_ECHELLE) -> pl.DataFrame:
+    """Grade de l'échelle maître commune (7.5) de chaque classe, à partir de sa PD calibrée."""
+    em = echelle_maitre(bornes)
+    return table.with_columns(
+        grade_calibre=pl.Series(affecter_grade(table[pd_col].to_numpy(), bornes)).cast(pl.Int64)
+    ).join(em.rename({"grade": "grade_calibre"}), on="grade_calibre", how="left")
 
 
-# ---------------------------------------------------------------------------
-# Échelle maître (7.5)
-# ---------------------------------------------------------------------------
-
-BORNES_ECHELLE = [0.0005, 0.001, 0.002, 0.004, 0.008, 0.016, 0.032, 0.064, 0.128, 0.256]
-
-
-def echelle_maitre(bornes: list[float] = BORNES_ECHELLE) -> pl.DataFrame:
-    """Grades de l'échelle maître définis par des bornes de PD (doublement d'un grade au suivant)."""
-    b = [0.0] + list(bornes) + [1.0]
-    return pl.DataFrame({"grade": list(range(1, len(b))), "pd_min": b[:-1], "pd_max": b[1:]})
-
-
-def affecter_grade(pd_finale, bornes: list[float] = BORNES_ECHELLE) -> np.ndarray:
-    """Grade de l'échelle maître de chaque PD : grade g si pd_min < PD ≤ pd_max."""
-    return np.searchsorted(np.asarray(bornes), np.asarray(pd_finale, dtype=float), side="left") + 1
+def exporter_calibrage(table: pl.DataFrame, chemin: str | Path, parametres: dict) -> Path:
+    """Exporte la table de calibrage (une ligne par segment × CHR) en JSON, avec les paramètres retenus."""
+    chemin = Path(chemin)
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    chemin.write_text(json.dumps({"parametres": parametres, "classes": table.to_dicts()},
+                                 indent=2, ensure_ascii=False, default=str), encoding="utf-8")
+    return chemin

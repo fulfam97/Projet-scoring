@@ -1,0 +1,191 @@
+{
+ "VARS_FINALES": [
+  "INTER_2",
+  "CODACVPRO_modif",
+  "CAUSE_SAIN_M0",
+  "ENCOURS_PAR",
+  "MINSOLDE_PAR",
+  "RATIO_ECR",
+  "solde_DAV_moyen",
+  "NB_FENETRES_DFO_48M",
+  "PART_VIE_CLIENT",
+  "CRTAD_AG_NBJDE_BB"
+ ],
+ "VARS_XGB": [
+  "RECENCE_SAIN_MOIS",
+  "CRTAD_AG_NBJDE_BA",
+  "solde_DAV_moyen",
+  "MINSOLDE_PAR",
+  "ENCOURS_PAR",
+  "CRTAD_AG_NBJDE_BB",
+  "SOLDE_RATIO_T_vs_HIST",
+  "RATIO_ECR",
+  "ANCIENNETE_modif",
+  "SOLDE_VOLATILITE_5T",
+  "SOLDE_EVOLUTION_T_vs_T4",
+  "NBJ_ARR_SS_max_Mm25_Mm36",
+  "RECENCE_ARR_MOIS",
+  "NB_FENETRES_ARR_48M",
+  "PART_VIE_CLIENT",
+  "RATIO_SOLDE_MOYEN_SUR_EPARGNE",
+  "NBJ_ARR_SS_max_Mm37_Mm48",
+  "SOLDE_PENTE_5T",
+  "PART_EPARGNE_DANS_AVOIRS",
+  "SOLDE_PENTE_3T",
+  "NBJ_ARR_SS_max_Mm19_Mm24",
+  "RATIO_NBJDEB_NONAUTO_SUR_NBJDEB",
+  "NB_FENETRES_DFO_48M",
+  "RATIO_LITIGES_vs_AVOIRS",
+  "RATIO_MOUV_AFF_SUR_EPARGNE",
+  "AGE_PP_EN_MOIS",
+  "TOP_HISTO_DEFAUT",
+  "NBJ_ARR_SS_max_Mm10_Mm12",
+  "Dfo_max_Mm7_Mm9",
+  "CRTAD_AG_NBECR_B",
+  "Dfo_max_Mm4_Mm6",
+  "Dfo_max_Mm10_Mm12",
+  "TOP_SOLDE_MIN_NEGATIF",
+  "Dfo_max_Mm19_Mm24",
+  "NBJ_ARR_SS_max_Mm4_Mm6",
+  "DUREE_DFO_MOIS",
+  "CRTAD_AG_MVTAFF_IND_0010",
+  "Dfo_max_Mm25_Mm36",
+  "Dfo_max_Mm37_Mm48",
+  "TOP_COMPTE_INACTIF",
+  "NBJ_ARR_SS_max_Mm1_Mm3",
+  "CRTAD_IND_0205",
+  "RATIO_DEBIT_CREDIT_12M",
+  "CRTPI_IND_0036",
+  "nb_crt_distincts",
+  "nb_produits_distincts",
+  "CRTAR_IND_0036",
+  "solde_debiteur"
+ ],
+ "modalites": {
+  "MINSOLDE_PAR": [
+   "]-inf ; -170]",
+   "]-170 ; 2.6e+04]",
+   "]2.6e+04 ; 6.2e+04]",
+   "]6.2e+04 ; +inf]"
+  ],
+  "INTER_2": [
+   "G1",
+   "G2"
+  ],
+  "RECENCE_SAIN_MOIS": [
+   "]-inf ; 20]",
+   "]20 ; 53]",
+   "]53 ; +inf]"
+  ],
+  "RECENCE_ARR_MOIS": [
+   "]-inf ; 22]",
+   "]22 ; +inf]",
+   "missing"
+  ],
+  "NB_FENETRES_DFO_48M": [
+   "]-inf ; 0]",
+   "]0 ; +inf]"
+  ],
+  "CRTAD_AG_NBJDE_BB": [
+   "]-inf ; 2]",
+   "]2 ; +inf]"
+  ],
+  "CAUSE_SAIN_M0": [
+   "G1",
+   "G2"
+  ],
+  "ENCOURS_PAR": [
+   "]-inf ; 5.3e+04]",
+   "]5.3e+04 ; +inf]"
+  ],
+  "CODACVPRO_modif": [
+   "G1",
+   "G2",
+   "G3",
+   "G4"
+  ],
+  "NBJ_ARR_SS_max_Mm4_Mm6": [
+   "]-inf ; 2.5]",
+   "]2.5 ; +inf]",
+   "missing"
+  ],
+  "solde_debiteur": [
+   "]-inf ; -0.5]",
+   "]-0.5 ; +inf]"
+  ],
+  "solde_DAV_moyen": [
+   "]-inf ; 1000]",
+   "]1000 ; +inf]"
+  ],
+  "PART_VIE_CLIENT": [
+   "]-inf ; 0.071]",
+   "]0.071 ; 0.31]",
+   "]0.31 ; +inf]"
+  ],
+  "ANCIENNETE_modif": [
+   "]-inf ; 21]",
+   "]21 ; 170]",
+   "]170 ; +inf]"
+  ],
+  "SOLDE_PENTE_3T": [
+   "]-inf ; 4.3e+04]",
+   "]4.3e+04 ; +inf]"
+  ],
+  "SOLDE_VOLATILITE_5T": [
+   "]-inf ; 1.3e+05]",
+   "]1.3e+05 ; +inf]"
+  ],
+  "AGE_PP_EN_MOIS": [
+   "]-inf ; 760]",
+   "]760 ; +inf]"
+  ],
+  "NBJ_ARR_SS_max_Mm10_Mm12": [
+   "]-inf ; +inf]",
+   "missing"
+  ],
+  "SOLDE_EVOLUTION_T_vs_T4": [
+   "]-inf ; 3.1]",
+   "]3.1 ; +inf]",
+   "missing"
+  ],
+  "RATIO_ECR": [
+   "]-inf ; 0.93]",
+   "]0.93 ; +inf]",
+   "missing"
+  ],
+  "SOLDE_RATIO_T_vs_HIST": [
+   "]-inf ; 3.8]",
+   "]3.8 ; +inf]",
+   "missing"
+  ],
+  "SOLDE_PENTE_5T": [
+   "]-inf ; 1.4e+04]",
+   "]1.4e+04 ; +inf]"
+  ],
+  "RATIO_DEBIT_CREDIT_12M": [
+   "]-inf ; +inf]",
+   "missing"
+  ]
+ },
+ "coefficients": {
+  "const": -5.986296768227325,
+  "INTER_2 = G2": 1.3612729817880913,
+  "CODACVPRO_modif = G2": 0.3637249532939718,
+  "CODACVPRO_modif = G3": 0.604402071939048,
+  "CODACVPRO_modif = G4": 0.9366352673500017,
+  "CAUSE_SAIN_M0 = G2": 1.072894602346786,
+  "ENCOURS_PAR = ]5.3e+04 ; +inf]": -0.7235557395046257,
+  "MINSOLDE_PAR = ]-170 ; 2.6e+04]": 0.5603529547321844,
+  "MINSOLDE_PAR = ]2.6e+04 ; 6.2e+04]": 0.3932467100480767,
+  "MINSOLDE_PAR = ]6.2e+04 ; +inf]": -0.125857081597931,
+  "RATIO_ECR = ]0.93 ; +inf]": 0.11473542878872786,
+  "RATIO_ECR = missing": -0.5064429107960216,
+  "solde_DAV_moyen = ]1000 ; +inf]": -0.3258106657269003,
+  "NB_FENETRES_DFO_48M = ]0 ; +inf]": 1.2415453459980754,
+  "PART_VIE_CLIENT = ]0.071 ; 0.31]": -0.14712287798629087,
+  "PART_VIE_CLIENT = ]0.31 ; +inf]": -0.49122630722515886,
+  "CRTAD_AG_NBJDE_BB = ]2 ; +inf]": 0.2641805516671495
+ },
+ "facteur": 28.85390081777927,
+ "offset": 487.1228762045055
+}

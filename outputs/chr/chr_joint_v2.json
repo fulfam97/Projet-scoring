@@ -1,0 +1,17 @@
+{
+ "grille": "grille_joint_v2.json",
+ "decoupage": "optbinning, 20 défauts min.",
+ "seuil": 0.3,
+ "bornes_points": [
+  600.0,
+  628.0,
+  647.0
+ ],
+ "libelles": {
+  "1": "> 647",
+  "2": "]628 ; 647]",
+  "3": "]600 ; 628]",
+  "4": "≤ 600"
+ },
+ "convention": "CHR 1 = la moins risquée ; points ]b(j-1) ; b(j)]"
+}

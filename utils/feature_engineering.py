@@ -229,6 +229,19 @@ def ajouter_nb_manquants(df: pl.DataFrame, cols: list[str]) -> pl.DataFrame:
     )
 
 
+def creer_variables(df: pl.DataFrame, date_obs: str, cols_thin_file: list[str]) -> pl.DataFrame:
+    """Enchaînement des variables créées du segment SA (2.4), dans l'ordre du notebook 2. Rangé ici pour que
+    le développement et l'application Out-of-Time calculent exactement les mêmes variables."""
+    df = ajouter_tops_litige_garantie(df)
+    df = ajouter_historique_defaut(df, date_obs)
+    df = ajouter_historique_arrieres(df)
+    df = ajouter_comportement_compte(df)
+    df = ajouter_flux_patrimoine(df)
+    df = ajouter_age_anciennete(df)
+    df = ajouter_nb_manquants(df, cols_thin_file)
+    return df
+
+
 # ---------------------------------------------------------------------------
 # G. Interaction apprise par arbre (train seulement)
 # ---------------------------------------------------------------------------

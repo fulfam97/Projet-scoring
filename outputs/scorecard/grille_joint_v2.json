@@ -1,0 +1,289 @@
+{
+ "parametres": {
+  "points0": 600,
+  "odds0": 50,
+  "pdo": 20,
+  "total": 1000,
+  "offset": 487.1228762045055,
+  "factor": 28.85390081777927
+ },
+ "variables": [
+  "MINSOLDE_PAR",
+  "CRTAD_AG_NBJDE_BA",
+  "solde_crediteur",
+  "ENCOURS_PAR",
+  "ARR_GDT",
+  "anciennete_jour_sain_M0",
+  "CAUSE_SAIN_M0",
+  "horsbilan"
+ ],
+ "fusions": {
+  "ENCOURS_PAR": {
+   "1": 1,
+   "2": 1,
+   "3": 2
+  },
+  "anciennete_jour_sain_M0": {
+   "1": 1,
+   "2": 1,
+   "3": 2,
+   "4": 3
+  }
+ },
+ "grille_pdo": [
+  {
+   "variable": "MINSOLDE_PAR",
+   "classe": 1,
+   "beta": 0.0,
+   "points": 93.0
+  },
+  {
+   "variable": "MINSOLDE_PAR",
+   "classe": 2,
+   "beta": 0.709217070831495,
+   "points": 73.0
+  },
+  {
+   "variable": "MINSOLDE_PAR",
+   "classe": 3,
+   "beta": 1.143483480801014,
+   "points": 60.0
+  },
+  {
+   "variable": "CRTAD_AG_NBJDE_BA",
+   "classe": 1,
+   "beta": 0.0,
+   "points": 93.0
+  },
+  {
+   "variable": "CRTAD_AG_NBJDE_BA",
+   "classe": 2,
+   "beta": 0.9012174900205506,
+   "points": 67.0
+  },
+  {
+   "variable": "CRTAD_AG_NBJDE_BA",
+   "classe": 3,
+   "beta": 1.252090426808503,
+   "points": 57.0
+  },
+  {
+   "variable": "CRTAD_AG_NBJDE_BA",
+   "classe": 4,
+   "beta": 1.5171894450130279,
+   "points": 49.0
+  },
+  {
+   "variable": "solde_crediteur",
+   "classe": 1,
+   "beta": 0.0,
+   "points": 93.0
+  },
+  {
+   "variable": "solde_crediteur",
+   "classe": 2,
+   "beta": 0.5695948044711492,
+   "points": 77.0
+  },
+  {
+   "variable": "solde_crediteur",
+   "classe": 3,
+   "beta": 0.789800228372025,
+   "points": 70.0
+  },
+  {
+   "variable": "ENCOURS_PAR",
+   "classe": 1,
+   "beta": 0.0,
+   "points": 93.0
+  },
+  {
+   "variable": "ENCOURS_PAR",
+   "classe": 2,
+   "beta": 1.1557470406884216,
+   "points": 60.0
+  },
+  {
+   "variable": "ARR_GDT",
+   "classe": 1,
+   "beta": 0.0,
+   "points": 93.0
+  },
+  {
+   "variable": "ARR_GDT",
+   "classe": 2,
+   "beta": 0.7852727087754445,
+   "points": 70.0
+  },
+  {
+   "variable": "anciennete_jour_sain_M0",
+   "classe": 1,
+   "beta": 0.0,
+   "points": 93.0
+  },
+  {
+   "variable": "anciennete_jour_sain_M0",
+   "classe": 2,
+   "beta": 0.484149470199159,
+   "points": 79.0
+  },
+  {
+   "variable": "anciennete_jour_sain_M0",
+   "classe": 3,
+   "beta": 0.8628641337352146,
+   "points": 68.0
+  },
+  {
+   "variable": "CAUSE_SAIN_M0",
+   "classe": 1,
+   "beta": 0.0,
+   "points": 93.0
+  },
+  {
+   "variable": "CAUSE_SAIN_M0",
+   "classe": 2,
+   "beta": 1.3929220406035696,
+   "points": 53.0
+  },
+  {
+   "variable": "horsbilan",
+   "classe": 1,
+   "beta": 0.0,
+   "points": 93.0
+  },
+  {
+   "variable": "horsbilan",
+   "classe": 2,
+   "beta": 0.9813542693588577,
+   "points": 65.0
+  }
+ ],
+ "grille_normalisation": [
+  {
+   "variable": "MINSOLDE_PAR",
+   "classe": 1,
+   "beta": 0.0,
+   "points": 133.0
+  },
+  {
+   "variable": "MINSOLDE_PAR",
+   "classe": 2,
+   "beta": 0.709217070831495,
+   "points": 50.0
+  },
+  {
+   "variable": "MINSOLDE_PAR",
+   "classe": 3,
+   "beta": 1.143483480801014,
+   "points": 0.0
+  },
+  {
+   "variable": "CRTAD_AG_NBJDE_BA",
+   "classe": 1,
+   "beta": 0.0,
+   "points": 176.0
+  },
+  {
+   "variable": "CRTAD_AG_NBJDE_BA",
+   "classe": 2,
+   "beta": 0.9012174900205506,
+   "points": 71.0
+  },
+  {
+   "variable": "CRTAD_AG_NBJDE_BA",
+   "classe": 3,
+   "beta": 1.252090426808503,
+   "points": 31.0
+  },
+  {
+   "variable": "CRTAD_AG_NBJDE_BA",
+   "classe": 4,
+   "beta": 1.5171894450130279,
+   "points": 0.0
+  },
+  {
+   "variable": "solde_crediteur",
+   "classe": 1,
+   "beta": 0.0,
+   "points": 92.0
+  },
+  {
+   "variable": "solde_crediteur",
+   "classe": 2,
+   "beta": 0.5695948044711492,
+   "points": 26.0
+  },
+  {
+   "variable": "solde_crediteur",
+   "classe": 3,
+   "beta": 0.789800228372025,
+   "points": 0.0
+  },
+  {
+   "variable": "ENCOURS_PAR",
+   "classe": 1,
+   "beta": 0.0,
+   "points": 134.0
+  },
+  {
+   "variable": "ENCOURS_PAR",
+   "classe": 2,
+   "beta": 1.1557470406884216,
+   "points": 0.0
+  },
+  {
+   "variable": "ARR_GDT",
+   "classe": 1,
+   "beta": 0.0,
+   "points": 91.0
+  },
+  {
+   "variable": "ARR_GDT",
+   "classe": 2,
+   "beta": 0.7852727087754445,
+   "points": 0.0
+  },
+  {
+   "variable": "anciennete_jour_sain_M0",
+   "classe": 1,
+   "beta": 0.0,
+   "points": 100.0
+  },
+  {
+   "variable": "anciennete_jour_sain_M0",
+   "classe": 2,
+   "beta": 0.484149470199159,
+   "points": 44.0
+  },
+  {
+   "variable": "anciennete_jour_sain_M0",
+   "classe": 3,
+   "beta": 0.8628641337352146,
+   "points": 0.0
+  },
+  {
+   "variable": "CAUSE_SAIN_M0",
+   "classe": 1,
+   "beta": 0.0,
+   "points": 161.0
+  },
+  {
+   "variable": "CAUSE_SAIN_M0",
+   "classe": 2,
+   "beta": 1.3929220406035696,
+   "points": 0.0
+  },
+  {
+   "variable": "horsbilan",
+   "classe": 1,
+   "beta": 0.0,
+   "points": 114.0
+  },
+  {
+   "variable": "horsbilan",
+   "classe": 2,
+   "beta": 0.9813542693588577,
+   "points": 0.0
+  }
+ ]
+}
