@@ -31,10 +31,11 @@
   "ARR_GDT": {
     "type": "num",
     "bornes": [
-      3.0
+      0.0,
+      29.0
     ],
     "missing": null,
-    "methode": "arbre"
+    "methode": "quantiles"
   },
   "bilan": {
     "type": "num",
@@ -304,15 +305,6 @@
     ],
     "missing": null,
     "methode": "arbre"
-  },
-  "AGE_PP_EN_MOIS": {
-    "type": "num",
-    "bornes": [
-      470.0,
-      820.0
-    ],
-    "missing": "]820 ; +inf]",
-    "methode": "quantiles"
   },
   "engagement_immo": {
     "type": "num",

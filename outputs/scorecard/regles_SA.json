@@ -199,14 +199,6 @@
     "missing": null,
     "methode": "quantiles"
   },
-  "AGE_PP_EN_MOIS": {
-    "type": "num",
-    "bornes": [
-      780.0
-    ],
-    "missing": "]780 ; +inf]",
-    "methode": "arbre"
-  },
   "Dfo_max_Mm37_Mm48": {
     "type": "num",
     "bornes": [],

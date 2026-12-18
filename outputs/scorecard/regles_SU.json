@@ -253,16 +253,6 @@
     "missing": null,
     "methode": "modalites"
   },
-  "AGE_PP_EN_MOIS": {
-    "type": "num",
-    "bornes": [
-      638.5,
-      751.5,
-      897.5
-    ],
-    "missing": "]897.5 ; +inf]",
-    "methode": "xgb"
-  },
   "Dfo_max_Mm1_Mm3": {
     "type": "num",
     "bornes": [],

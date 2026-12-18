@@ -191,15 +191,6 @@
     "missing": null,
     "methode": "quantiles"
   },
-  "AGE_PP_EN_MOIS": {
-    "type": "num",
-    "bornes": [
-      580.0,
-      780.0
-    ],
-    "missing": null,
-    "methode": "xgb"
-  },
   "solde_debiteur": {
     "type": "num",
     "bornes": [

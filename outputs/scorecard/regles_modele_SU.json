@@ -16,15 +16,6 @@
     "missing": "]82 ; +inf]",
     "methode": "arbre + regroupement"
   },
-  "CRTAE_AG_SLDEPA": {
-    "type": "num",
-    "bornes": [
-      5700.0,
-      52000.0
-    ],
-    "missing": "]-inf ; 5700]",
-    "methode": "xgb + regroupement"
-  },
   "ARR_TENDANCE": {
     "type": "quali",
     "groupes": {
@@ -39,6 +30,22 @@
       "G3"
     ],
     "missing": "G2",
+    "methode": "modalites"
+  },
+  "horsbilan": {
+    "type": "num",
+    "bornes": [
+      199.98
+    ],
+    "missing": "]-inf ; 200]",
+    "methode": "xgb"
+  },
+  "Dfo_max_Mm4_Mm36": {
+    "type": "num",
+    "bornes": [
+      0.0
+    ],
+    "missing": "]-inf ; 0]",
     "methode": "modalites"
   },
   "CAUSE_SAIN_M0": {
@@ -81,10 +88,11 @@
   "TX_UTIL_DAV": {
     "type": "num",
     "bornes": [
+      2.1,
       12.0
     ],
     "missing": "]12 ; +inf]",
-    "methode": "quantiles + regroupement"
+    "methode": "quantiles"
   },
   "nb_CB_diff": {
     "type": "num",
@@ -94,29 +102,15 @@
     "missing": "]-inf ; 0]",
     "methode": "modalites"
   },
-  "anciennete_jour_sain_M0": {
+  "MINSOLDE_PAR": {
     "type": "num",
     "bornes": [
-      480.0,
-      1400.0,
-      3900.0
+      -620.0,
+      7600.0,
+      29000.0,
+      52000.0,
+      80000.0
     ],
-    "missing": "]3900 ; +inf]"
-  },
-  "solde_DAV_moyen": {
-    "type": "num",
-    "bornes": [
-      150.0,
-      770.0
-    ],
-    "missing": "]-inf ; 150]",
-    "methode": " + regroupement + regroupement"
-  },
-  "horsbilan": {
-    "type": "num",
-    "bornes": [
-      200.0
-    ],
-    "missing": "]-inf ; 200]"
+    "missing": "]-inf ; -620]"
   }
 }

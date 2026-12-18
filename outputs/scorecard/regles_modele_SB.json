@@ -1,12 +1,4 @@
 {
-  "horsbilan": {
-    "type": "num",
-    "bornes": [
-      0.0
-    ],
-    "missing": "]-inf ; 0]",
-    "methode": "quantiles + regroupement"
-  },
   "solde_crediteur": {
     "type": "num",
     "bornes": [
@@ -50,6 +42,15 @@
     "missing": "G2",
     "methode": "modalites"
   },
+  "ANCIENNETE_modif": {
+    "type": "num",
+    "bornes": [
+      39.0,
+      160.0
+    ],
+    "missing": "]-inf ; 39]",
+    "methode": "xgb + regroupement"
+  },
   "RATIO_ECR": {
     "type": "num",
     "bornes": [
@@ -71,22 +72,21 @@
     "missing": "G2",
     "methode": "modalites"
   },
+  "bilan": {
+    "type": "num",
+    "bornes": [
+      0.0
+    ],
+    "missing": "]0 ; +inf]",
+    "methode": "quantiles"
+  },
   "ARR_GDT": {
     "type": "num",
     "bornes": [
-      68.0
+      29.0
     ],
-    "missing": "]68 ; +inf]",
+    "missing": "]29 ; +inf]",
     "methode": " + regroupement"
-  },
-  "anciennete_jour_sain_M0": {
-    "type": "num",
-    "bornes": [
-      440.0,
-      1500.0,
-      3800.0
-    ],
-    "missing": "]-inf ; 440]"
   },
   "CRTAE_AG_SLDEPA": {
     "type": "num",
@@ -97,12 +97,5 @@
     ],
     "missing": "]-inf ; 5000]",
     "methode": " + regroupement"
-  },
-  "bilan": {
-    "type": "num",
-    "bornes": [
-      0.0
-    ],
-    "missing": "]0 ; +inf]"
   }
 }
