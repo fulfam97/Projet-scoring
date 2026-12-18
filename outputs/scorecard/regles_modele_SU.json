@@ -1,20 +1,11 @@
 {
-  "ARR_GDT": {
+  "TX_UTIL_DAV": {
     "type": "num",
     "bornes": [
-      44.0
+      12.0
     ],
-    "missing": "]44 ; +inf]",
-    "methode": "arbre + regroupement"
-  },
-  "CRTAD_AG_NBJDE_BB": {
-    "type": "num",
-    "bornes": [
-      4.8,
-      82.0
-    ],
-    "missing": "]82 ; +inf]",
-    "methode": "arbre + regroupement"
+    "missing": "]12 ; +inf]",
+    "methode": "quantiles + regroupement"
   },
   "ARR_TENDANCE": {
     "type": "quali",
@@ -37,8 +28,17 @@
     "bornes": [
       199.98
     ],
-    "missing": "]-inf ; 200]",
+    "missing": "]-inf ; 199.98]",
     "methode": "xgb"
+  },
+  "ANCIENNETE_modif": {
+    "type": "num",
+    "bornes": [
+      44.0,
+      170.0
+    ],
+    "missing": "]-inf ; 44]",
+    "methode": "xgb + regroupement"
   },
   "Dfo_max_Mm4_Mm36": {
     "type": "num",
@@ -63,15 +63,6 @@
     "missing": "G1",
     "methode": "modalites"
   },
-  "CRTAD_AG_MVTAFF_IND_0010": {
-    "type": "num",
-    "bornes": [
-      850.0,
-      170000.0
-    ],
-    "missing": "]-inf ; 850]",
-    "methode": "xgb"
-  },
   "CODITDBDF_PAR": {
     "type": "quali",
     "groupes": {
@@ -85,15 +76,6 @@
     "missing": "G2",
     "methode": "modalites"
   },
-  "TX_UTIL_DAV": {
-    "type": "num",
-    "bornes": [
-      2.1,
-      12.0
-    ],
-    "missing": "]12 ; +inf]",
-    "methode": "quantiles"
-  },
   "nb_CB_diff": {
     "type": "num",
     "bornes": [
@@ -102,15 +84,51 @@
     "missing": "]-inf ; 0]",
     "methode": "modalites"
   },
+  "RATIO_ECR": {
+    "type": "num",
+    "bornes": [
+      0.49,
+      0.8
+    ],
+    "missing": "]-inf ; 0.49]",
+    "methode": "quantiles"
+  },
+  "ARR_GDT": {
+    "type": "num",
+    "bornes": [
+      0.25,
+      44.0
+    ],
+    "missing": "]44 ; +inf]",
+    "methode": "arbre"
+  },
+  "CRTAE_AG_SLDEPA": {
+    "type": "num",
+    "bornes": [
+      20000.0,
+      110000.0
+    ],
+    "missing": "]-inf ; 2e+04]",
+    "methode": "xgb"
+  },
   "MINSOLDE_PAR": {
     "type": "num",
     "bornes": [
       -620.0,
-      7600.0,
       29000.0,
       52000.0,
       80000.0
     ],
-    "missing": "]-inf ; -620]"
+    "missing": "]-inf ; -620]",
+    "methode": "arbre + regroupement"
+  },
+  "CRTAD_AG_NBJDE_BB": {
+    "type": "num",
+    "bornes": [
+      4.8,
+      82.0
+    ],
+    "missing": "]82 ; +inf]",
+    "methode": "arbre + regroupement"
   }
 }

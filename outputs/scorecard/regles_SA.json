@@ -2,11 +2,11 @@
   "MINSOLDE_PAR": {
     "type": "num",
     "bornes": [
-      26000.0,
-      61000.0
+      -330.0,
+      63000.0
     ],
     "missing": null,
-    "methode": "xgb"
+    "methode": "quantiles"
   },
   "anciennete_jour_sain_M0": {
     "type": "num",
@@ -21,7 +21,7 @@
     "type": "num",
     "bornes": [
       1.5,
-      34.0
+      42.0
     ],
     "missing": null,
     "methode": "arbre"

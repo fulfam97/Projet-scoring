@@ -94,7 +94,8 @@ def charger_et_segmenter_oot(source: Path, cache: Path, target: str = "ddefaut_n
         "défaut à date (NBJ_ARR_SS >= 90)": pl.col("NBJ_ARR_SS") >= 90,
         "mineurs (< 18 ans)": age_ans < 18,
     }, target)
-    perim, rapport_joints = exploration.unifier_joints(perim, TRONQUES_JOINTS, max_seul=MAX_SEUL_JOINTS)
+    perim, rapport_joints = exploration.unifier_joints(perim, TRONQUES_JOINTS, max_seul=MAX_SEUL_JOINTS,
+                                                       garder_min_max=True)   # _min/_max : candidates du modèle SM
     cand = construire_candidats(perim).with_columns(
         segment_lib=pl.when(pl.col("nb_tiers") > 1).then(pl.lit("SM_multi"))
         .when(pl.col("has_engagement") == 0).then(pl.lit("SA_mono_sans_eng"))

@@ -170,25 +170,52 @@ def test_lr_variable(res_complet, X: np.ndarray, y, groupes: dict[str, list[int]
     return float(lr), len(idx), float(chi2.sf(lr, len(idx)))
 
 
+def plis_clients(df: pl.DataFrame, id_col: str, target: str, k: int = 5, seed: int = 1) -> np.ndarray:
+    """Numéro de pli (0 à k-1) de chaque ligne : un client entier dans un seul pli, plis stratifiés sur la cible."""
+    from sklearn.model_selection import StratifiedGroupKFold
+
+    y, g = df[target].to_numpy(), df[id_col].to_numpy()
+    plis = np.empty(len(y), dtype=int)
+    cv = StratifiedGroupKFold(n_splits=k, shuffle=True, random_state=seed)
+    for i, (_, idx) in enumerate(cv.split(np.zeros(len(y)), y, g)):
+        plis[idx] = i
+    return plis
+
+
+def gini_hors_pli(X: np.ndarray, y, plis: np.ndarray) -> float:
+    """Gini des prédictions hors pli : chaque pli est prédit par un logit estimé sur les autres plis.
+    Calculé sur tous les défauts de l'apprentissage, il est bien moins bruité qu'un Gini de validation."""
+    from sklearn.metrics import roc_auc_score
+
+    y = np.asarray(y)
+    p = np.empty(len(y))
+    for k in np.unique(plis):
+        m = plis == k
+        p[m] = predire(ajuster_logit(X[~m], y[~m]), X[m])
+    return float(2 * roc_auc_score(y, p) - 1)
+
+
 def stepwise_liaison(fit: pl.DataFrame, valid: pl.DataFrame, variables_triees: list[str], regles: dict[str, dict],
                      target: str, alpha: float = 0.05, gain_gini_min: float = 0.002,
-                     tolerance_coef: float = 0.0) -> tuple[list[str], pl.DataFrame]:
+                     tolerance_coef: float = 0.0, plis: np.ndarray | None = None) -> tuple[list[str], pl.DataFrame]:
     """Sélection pas à pas par ordre de liaison (5.5). Les variables sont essayées par IV décroissante ;
     une variable entre dans le modèle si :
     1. elle est significative (rapport de vraisemblance, seuil alpha) ;
     2. elle améliore le Gini de validation d'au moins gain_gini_min ;
     3. ses coefficients et ceux des variables déjà retenues restent cohérents (positifs, croissants avec le risque).
     Estimation sur `fit`, Gini mesuré sur `valid` : le test reste réservé à la mesure finale.
+    plis : si fourni, `fit` est tout l'apprentissage, `valid` est ignoré et le Gini est celui des prédictions
+    hors pli (validation croisée par client, gini_hors_pli).
     Renvoie les variables retenues et le journal des décisions."""
     from sklearn.metrics import roc_auc_score
 
     ordres = {v: ordre_risque(fit, v, regles[v], target) for v in variables_triees}
-    y_fit, y_val = fit[target].to_numpy(), valid[target].to_numpy()
+    y_fit = fit[target].to_numpy()
+    y_val = None if plis is not None else valid[target].to_numpy()
     retenues, journal, gini_courant = [], [], 0.0
     for v in variables_triees:
         essai = retenues + [v]
         X_fit, _, groupes = matrice_indicatrices(fit, essai, regles, ordres)
-        X_val, _, _ = matrice_indicatrices(valid, essai, regles, ordres)
         ligne = {"variable": v, "n_classes": len(ordres[v])}
         if not groupes[v]:
             journal.append(ligne | {"decision": "écartée", "motif": "une seule classe"}); continue
@@ -197,7 +224,11 @@ def stepwise_liaison(fit: pl.DataFrame, valid: pl.DataFrame, variables_triees: l
         except Exception as e:                       # matrice singulière, non-convergence
             journal.append(ligne | {"decision": "écartée", "motif": f"estimation impossible ({type(e).__name__})"}); continue
         lr, ddl, p = test_lr_variable(res, X_fit, y_fit, groupes, v)
-        gini = 2 * roc_auc_score(y_val, predire(res, X_val)) - 1
+        if plis is not None:
+            gini = gini_hors_pli(X_fit, y_fit, plis)
+        else:
+            X_val, _, _ = matrice_indicatrices(valid, essai, regles, ordres)
+            gini = 2 * roc_auc_score(y_val, predire(res, X_val)) - 1
         coh = coefficients_coherents(res, groupes, tolerance_coef)
         ligne |= {"p_lr": p, "gini_valid": gini, "gain_gini": gini - gini_courant}
         if p >= alpha:
@@ -218,21 +249,25 @@ def stepwise_liaison(fit: pl.DataFrame, valid: pl.DataFrame, variables_triees: l
 
 def reexaminer_ecartees(fit: pl.DataFrame, valid: pl.DataFrame, retenues: list[str], candidates: list[str],
                         regles: dict[str, dict], target: str, alpha: float = 0.05, gain_gini_min: float = 0.002,
-                        tolerance_coef: float = 0.0) -> tuple[list[str], pl.DataFrame]:
+                        tolerance_coef: float = 0.0, plis: np.ndarray | None = None) -> tuple[list[str], pl.DataFrame]:
     """Second passage du stepwise (5.5). Le premier passage juge chaque variable une seule fois, face au modèle
     du moment : une variable écartée tôt peut devenir utile une fois les autres présentes. Ici, à chaque tour,
     chaque variable écartée est réessayée face au modèle complet ; parmi celles qui passent les mêmes critères
     (significative, gain de Gini de validation >= gain_gini_min, coefficients cohérents), la meilleure entre.
-    Arrêt quand plus aucune ne passe. Renvoie les variables retenues et le journal de chaque tour."""
+    Arrêt quand plus aucune ne passe. plis : validation croisée par client, comme dans stepwise_liaison.
+    Renvoie les variables retenues et le journal de chaque tour."""
     from sklearn.metrics import roc_auc_score
 
     ordres = {v: ordre_risque(fit, v, regles[v], target) for v in retenues + candidates}
-    y_fit, y_val = fit[target].to_numpy(), valid[target].to_numpy()
+    y_fit = fit[target].to_numpy()
+    y_val = None if plis is not None else valid[target].to_numpy()
 
     def evaluer(variables):
         X_fit, _, groupes = matrice_indicatrices(fit, variables, regles, ordres)
-        X_val, _, _ = matrice_indicatrices(valid, variables, regles, ordres)
         res = ajuster_logit(X_fit, y_fit)
+        if plis is not None:
+            return res, X_fit, groupes, gini_hors_pli(X_fit, y_fit, plis)
+        X_val, _, _ = matrice_indicatrices(valid, variables, regles, ordres)
         return res, X_fit, groupes, 2 * roc_auc_score(y_val, predire(res, X_val)) - 1
 
     gini0 = evaluer(retenues)[3]
@@ -309,7 +344,9 @@ def retirer_bornes(regle: dict, a_retirer: list[float]) -> dict:
     anciennes = regle["bornes"]
     bornes = [b for b in anciennes if not any(np.isclose(b, a) for a in a_retirer)]
     assert len(bornes) == len(anciennes) - len(a_retirer), "borne à retirer introuvable"
-    nouvelle = regle | {"bornes": bornes, "methode": f"{regle.get('methode', '')} + regroupement"}
+    methode = regle.get("methode") or "inconnue"
+    nouvelle = regle | {"bornes": bornes,
+                        "methode": methode if methode.endswith("+ regroupement") else f"{methode} + regroupement"}
     if regle.get("missing"):
         i = _libelles(anciennes).index(regle["missing"])
         haut = anciennes[i] if i < len(anciennes) else np.inf
@@ -578,7 +615,10 @@ def tester_croisements(fit: pl.DataFrame, valid: pl.DataFrame, variables: list[s
             journal.append(ligne | {"decision": "écartée", "motif": "aucun écart au modèle sans interaction"}); continue
         r, o = regles | {nom: regle}, ordres | {nom: regle["ordre"]}
         f, v = croiser(fit, a, b, regles), croiser(valid, a, b, regles)
-        res, pd1, gini, groupes = _ajuster_valid(f, v, variables + [nom], r, target, o)
+        try:
+            res, pd1, gini, groupes = _ajuster_valid(f, v, variables + [nom], r, target, o)
+        except np.linalg.LinAlgError:
+            journal.append(ligne | {"decision": "écartée", "motif": "non estimable : colinéaire avec a et b"}); continue
         p = float(chi2.sf(2 * (res.llf - res0.llf), len(regle["ordre"]) - 1))
         coh = coefficients_coherents(res, groupes)
         ligne |= {"p_lr": p, "gini_valid": gini, "gain_gini": gini - gini0}
@@ -637,29 +677,54 @@ def _fusion_paire(regle: dict, a: str, b: str) -> dict | None:
 
 
 def regrouper_non_significatives(df: pl.DataFrame, variables: list[str], regles: dict[str, dict], target: str,
-                                 alpha: float = 0.05, max_iter: int = 30) -> tuple[dict[str, dict], pl.DataFrame]:
+                                 alpha: float = 0.05, max_iter: int = 30, id_col: str | None = None,
+                                 coherence: bool = True) -> tuple[dict[str, dict], pl.DataFrame]:
     """Test par modalité (5.1) appliqué automatiquement : tant qu'une indicatrice n'est pas significative
     (p > alpha), la modalité la moins significative est fusionnée avec sa voisine moins risquée (la référence
-    pour la première). Le modèle est réestimé après chaque fusion. Renvoie les règles et le journal."""
-    regles, journal, bloquees = dict(regles), [], set()
+    pour la première). Le modèle est réestimé après chaque fusion.
+    id_col : identifiant client -> p-values issues d'erreurs standard clusterisées par client, comme dans
+    logit_final (sinon une modalité gardée ici peut ne plus être significative dans le modèle final).
+    coherence : une fois toutes les modalités significatives, fusionne aussi les classes dont les coefficients
+    ne croissent pas avec le risque (5.1), comme stepwise_guide. Renvoie les règles et le journal."""
+    regles, journal, bloquees, incoherentes = dict(regles), [], set(), set()
+    grappes = None if id_col is None else df[id_col]
     for _ in range(max_iter):
         ordres = {v: ordre_risque(df, v, regles[v], target) for v in variables}
         X, _, groupes = matrice_indicatrices(df, variables, regles, ordres)
-        p = np.asarray(ajuster_logit(X, df[target]).pvalues)[1:]
+        res = ajuster_logit(X, df[target], groupes_clients=grappes)
+        p = np.asarray(res.pvalues)[1:]
         cand = sorted(((p[j], v, k) for v, idx in groupes.items() for k, j in enumerate(idx)
                        if p[j] > alpha and (v, ordres[v][k + 1]) not in bloquees), reverse=True)
-        if not cand:
-            break
-        pv, v, k = cand[0]
-        a, b = ordres[v][k], ordres[v][k + 1]
-        nouvelle = _fusion_paire(regles[v], a, b)
-        if nouvelle is None:
-            bloquees.add((v, b))
-            journal.append({"variable": v, "modalite": b, "fusionnee_avec": a, "p_value": float(pv), "fusion": False})
+        if cand:
+            pv, v, k = cand[0]
+            a, b = ordres[v][k], ordres[v][k + 1]
+            nouvelle = _fusion_paire(regles[v], a, b)
+            journal.append({"variable": v, "modalite": b, "fusionnee_avec": a, "p_value": float(pv),
+                            "motif": "non significative", "fusion": nouvelle is not None})
+            if nouvelle is None:
+                bloquees.add((v, b))
+            else:
+                regles[v] = nouvelle
             continue
-        regles[v] = nouvelle
-        journal.append({"variable": v, "modalite": b, "fusionnee_avec": a, "p_value": float(pv), "fusion": True})
-    return regles, pl.DataFrame(journal)
+        if not coherence:
+            break
+        coh = coefficients_coherents(res, groupes)
+        v = next((v for v, ok in coh.items() if not ok and v not in incoherentes), None)
+        if v is None:
+            break
+        coefs = np.asarray(res.params)[1:][groupes[v]]
+        c = np.concatenate([[0.0], coefs])
+        k = next(i for i in range(len(c) - 1) if c[i + 1] < c[i])
+        nouvelle = _fusionner_incoherence(regles[v], ordres[v], coefs)
+        journal.append({"variable": v, "modalite": ordres[v][k + 1], "fusionnee_avec": ordres[v][k], "p_value": None,
+                        "motif": "coefficients non monotones", "fusion": nouvelle is not None})
+        if nouvelle is None:
+            incoherentes.add(v)
+        else:
+            regles[v] = nouvelle
+    schema = {"variable": pl.String, "modalite": pl.String, "fusionnee_avec": pl.String, "p_value": pl.Float64,
+              "motif": pl.String, "fusion": pl.Boolean}
+    return regles, pl.DataFrame(journal, schema=schema)
 
 
 # ---------------------------------------------------------------------------
@@ -690,21 +755,25 @@ def _fusionner_incoherence(regle: dict, ordre: list[str], coefs: np.ndarray) -> 
 
 def stepwise_guide(fit: pl.DataFrame, valid: pl.DataFrame, retenues: list[str], candidates: list[str],
                    regles: dict[str, dict], target: str, alpha: float = 0.05, gain_gini_min: float = 0.001,
-                   max_fusions: int = 5) -> tuple[list[str], dict[str, dict], pl.DataFrame]:
+                   max_fusions: int = 5, plis: np.ndarray | None = None) -> tuple[list[str], dict[str, dict], pl.DataFrame]:
     """Sélection guidée (5.5) : candidates essayées dans l'ordre donné (ex. importance par permutation de
     XGBoost). Coefficients incohérents → les classes inversées sont fusionnées (5.1) et la variable réessayée,
     jusqu'à max_fusions fois. Retenue si significative, cohérente et gain de Gini de validation >= seuil.
+    plis : validation croisée par client, comme dans stepwise_liaison.
     Renvoie les variables, les règles (avec regroupements) et le journal."""
     from sklearn.metrics import roc_auc_score
 
     regles = dict(regles)
-    y_fit, y_val = fit[target].to_numpy(), valid[target].to_numpy()
+    y_fit = fit[target].to_numpy()
+    y_val = None if plis is not None else valid[target].to_numpy()
 
     def evaluer(variables, r):
         ordres = {v: ordre_risque(fit, v, r[v], target) for v in variables}
         X_fit, _, groupes = matrice_indicatrices(fit, variables, r, ordres)
-        X_val, _, _ = matrice_indicatrices(valid, variables, r, ordres)
         res = ajuster_logit(X_fit, y_fit)
+        if plis is not None:
+            return res, X_fit, groupes, ordres, gini_hors_pli(X_fit, y_fit, plis)
+        X_val, _, _ = matrice_indicatrices(valid, variables, r, ordres)
         return res, X_fit, groupes, ordres, 2 * roc_auc_score(y_val, predire(res, X_val)) - 1
 
     gini0 = evaluer(retenues, regles)[4]
@@ -1007,6 +1076,19 @@ def graphique_dependance(df: pl.DataFrame, var: str, shap_var: np.ndarray, regle
 # Perte d'information par simplification et courbe de parcimonie (5.4, 7.6)
 # ---------------------------------------------------------------------------
 
+def _pertes_cascade(t: pl.DataFrame) -> pl.DataFrame:
+    """Pertes incrémentales (vs étape précédente) et cumulées (vs étape 0), en points."""
+    g0, pr0, prn0 = t["gini"][0], t["auc_pr"][0], t["auc_pr_norm"][0]
+    return t.with_columns(
+        delta_gini_pts=100.0 * (pl.col("gini") - pl.col("gini").shift(1)),
+        perte_cum_gini_pts=100.0 * (pl.col("gini") - g0),
+        delta_auc_pr_pts=100.0 * (pl.col("auc_pr") - pl.col("auc_pr").shift(1)),
+        perte_cum_auc_pr_pts=100.0 * (pl.col("auc_pr") - pr0),
+        delta_auc_pr_norm_pts=100.0 * (pl.col("auc_pr_norm") - pl.col("auc_pr_norm").shift(1)),
+        perte_cum_auc_pr_norm_pts=100.0 * (pl.col("auc_pr_norm") - prn0),
+    )
+
+
 def cascade_simplification(y, etapes: list[tuple[str, np.ndarray]]) -> pl.DataFrame:
     """Décompose la perte d'information le long d'une suite ordonnée de modèles / représentations
     du plus riche (étape 0) au plus simple (dernière étape).
@@ -1021,16 +1103,16 @@ def cascade_simplification(y, etapes: list[tuple[str, np.ndarray]]) -> pl.DataFr
             "auc": m["auc"], "gini": m["gini"], "auc_pr": m["auc_pr"],
             "auc_pr_norm": m["auc_pr_norm"], "ks": m["ks"],
         })
-    t = pl.DataFrame(lignes)
-    g0, pr0, prn0 = t["gini"][0], t["auc_pr"][0], t["auc_pr_norm"][0]
-    return t.with_columns(
-        delta_gini_pts=100.0 * (pl.col("gini") - pl.col("gini").shift(1)),
-        perte_cum_gini_pts=100.0 * (pl.col("gini") - g0),
-        delta_auc_pr_pts=100.0 * (pl.col("auc_pr") - pl.col("auc_pr").shift(1)),
-        perte_cum_auc_pr_pts=100.0 * (pl.col("auc_pr") - pr0),
-        delta_auc_pr_norm_pts=100.0 * (pl.col("auc_pr_norm") - pl.col("auc_pr_norm").shift(1)),
-        perte_cum_auc_pr_norm_pts=100.0 * (pl.col("auc_pr_norm") - prn0),
-    )
+    return _pertes_cascade(pl.DataFrame(lignes))
+
+
+def prolonger_cascade(cascade: pl.DataFrame, y, nom: str, score) -> pl.DataFrame:
+    """Ajoute une étape à une cascade déjà calculée (ex. la mise en CHR, construite après la grille)
+    et recalcule les pertes incrémentales et cumulées."""
+    cols = ["etape", "modele", "taux_defaut", "auc", "gini", "auc_pr", "auc_pr_norm", "ks"]
+    m = metriques(y, score, nom)
+    ligne = pl.DataFrame([{"etape": int(cascade["etape"].max()) + 1, "modele": nom} | {k: m[k] for k in cols[2:]}])
+    return _pertes_cascade(pl.concat([cascade.select(cols), ligne], how="vertical_relaxed"))
 
 
 def courbe_parcimonie(train: pl.DataFrame, test: pl.DataFrame, variables: list[str],

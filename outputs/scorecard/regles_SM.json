@@ -1,9 +1,10 @@
 {
-  "MINSOLDE_PAR": {
+  "MINSOLDE_PAR_min": {
     "type": "num",
     "bornes": [
-      -330.0,
-      42000.0
+      -170.0,
+      13000.0,
+      51000.0
     ],
     "missing": null,
     "methode": "xgb"
@@ -18,23 +19,41 @@
     "missing": null,
     "methode": "quantiles"
   },
-  "solde_crediteur": {
+  "CRTAD_IND_0038_max": {
     "type": "num",
     "bornes": [
-      1600.0,
-      28000.0
+      41000.0,
+      210000.0
     ],
     "missing": null,
     "methode": "quantiles"
   },
-  "CRTAD_IND_0015": {
+  "CRTAD_IND_0015_max": {
     "type": "num",
     "bornes": [
-      0.75,
-      11.0
+      0.0,
+      21.0
     ],
     "missing": null,
-    "methode": "arbre"
+    "methode": "quantiles"
+  },
+  "solde_DAV_moyen": {
+    "type": "num",
+    "bornes": [
+      13.0,
+      820.0
+    ],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "CRTAD_AG_NBJDE_BB_min": {
+    "type": "num",
+    "bornes": [
+      1.0,
+      20.0
+    ],
+    "missing": null,
+    "methode": "quantiles"
   },
   "RATIO_NBJDEB_NONAUTO_SUR_NBJDEB": {
     "type": "num",
@@ -42,13 +61,45 @@
     "missing": null,
     "methode": "quantiles"
   },
-  "ENCOURS_PAR": {
+  "RATIO_NBJDEB_NONAUTO_SUR_NBJ_min": {
+    "type": "num",
+    "bornes": [],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "ENCOURS_PAR_max": {
     "type": "num",
     "bornes": [
-      23000.0
+      60000.0
     ],
     "missing": null,
     "methode": "arbre"
+  },
+  "CRTAD_AG_SOLDE_T4_max": {
+    "type": "num",
+    "bornes": [
+      43000.0,
+      94000.0
+    ],
+    "missing": null,
+    "methode": "xgb"
+  },
+  "RATIO_SOLDE_MOYEN_SUR_EPAR_min": {
+    "type": "num",
+    "bornes": [
+      0.018
+    ],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "NBJDE_RATIO_A_vs_A1_max": {
+    "type": "num",
+    "bornes": [
+      0.29,
+      0.93
+    ],
+    "missing": null,
+    "methode": "quantiles"
   },
   "ARR_GDT": {
     "type": "num",
@@ -58,45 +109,69 @@
     "missing": null,
     "methode": "quantiles"
   },
-  "NBJDE_RATIO_A_vs_A1": {
+  "SOLDE_RATIO_T_vs_HIST_min": {
     "type": "num",
     "bornes": [
-      0.27,
-      0.94
+      0.2,
+      0.57
+    ],
+    "missing": "]0.2 ; 0.57]",
+    "methode": "xgb"
+  },
+  "ENCOURS_PAR_min": {
+    "type": "num",
+    "bornes": [
+      17000.0
     ],
     "missing": null,
     "methode": "arbre"
   },
-  "RATIO_SOLDE_MOYEN_SUR_EPARGNE": {
+  "RATIO_SOLDE_MOYEN_SUR_EPAR_max": {
     "type": "num",
     "bornes": [
-      0.028
+      0.039
+    ],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "SOLDE_EVOLUTION_T_vs_T4_min": {
+    "type": "num",
+    "bornes": [
+      -0.75
+    ],
+    "missing": "]-inf ; -0.75]",
+    "methode": "arbre"
+  },
+  "CRTAD_AG_NBJDE_BC_min": {
+    "type": "num",
+    "bornes": [
+      6.0,
+      46.0
     ],
     "missing": null,
     "methode": "xgb"
   },
-  "SOLDE_RATIO_T_vs_HIST": {
+  "SOLDE_EVOLUTION_T_vs_T1_min": {
     "type": "num",
     "bornes": [
-      0.34
+      -0.62,
+      -0.28
     ],
-    "missing": "]0.34 ; +inf]",
-    "methode": "arbre"
+    "missing": "]-0.62 ; -0.28]",
+    "methode": "xgb"
   },
-  "SOLDE_EVOLUTION_T_vs_T1": {
+  "SOLDE_RATIO_T_vs_HIST_max": {
     "type": "num",
-    "bornes": [
-      -0.23
-    ],
-    "missing": "]-inf ; -0.23]",
-    "methode": "arbre"
+    "bornes": [],
+    "missing": "]-inf ; +inf]",
+    "methode": "quantiles"
   },
-  "SOLDE_EVOLUTION_T_vs_T4": {
+  "RATIO_ECR_max": {
     "type": "num",
     "bornes": [
-      -0.61
+      0.27
     ],
-    "missing": "]-inf ; -0.61]",
+    "missing": "]0.27 ; +inf]",
     "methode": "arbre"
   },
   "CRTAV_IND_0165": {
@@ -112,6 +187,16 @@
     ],
     "missing": null,
     "methode": "arbre"
+  },
+  "SOLDE_VOLATILITE_5T_min": {
+    "type": "num",
+    "bornes": [
+      8300.0,
+      35000.0,
+      77000.0
+    ],
+    "missing": null,
+    "methode": "quantiles"
   },
   "anciennete_jour_sain_M0": {
     "type": "num",
@@ -154,19 +239,28 @@
     "missing": null,
     "methode": "arbre"
   },
-  "NBECR_EVOLUTION_A_vs_A1": {
-    "type": "num",
-    "bornes": [
-      -0.2
-    ],
-    "missing": "]-inf ; -0.2]",
-    "methode": "arbre"
-  },
-  "RATIO_LITIGES_vs_AVOIRS": {
+  "RATIO_LITIGES_vs_AVOIRS_max": {
     "type": "num",
     "bornes": [],
     "missing": null,
-    "methode": "modalites"
+    "methode": "quantiles"
+  },
+  "CRTAD_AG_MVTAFF_IND_0010_min": {
+    "type": "num",
+    "bornes": [
+      190000.0,
+      420000.0
+    ],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "SOLDE_PENTE_4T_min": {
+    "type": "num",
+    "bornes": [
+      6100.0
+    ],
+    "missing": null,
+    "methode": "arbre"
   },
   "SOLDE_PENTE_5T": {
     "type": "num",
@@ -176,16 +270,76 @@
     "missing": null,
     "methode": "arbre"
   },
-  "SOLDE_VOLATILITE_5T": {
+  "AGE_PP_EN_MOIS_min": {
     "type": "num",
     "bornes": [
-      8100.0,
-      48000.0
+      470.0,
+      710.0
     ],
     "missing": null,
     "methode": "quantiles"
   },
   "NBJ_ARR_SS": {
+    "type": "num",
+    "bornes": [],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "SOLDE_EVOLUTION_T_vs_T1_max": {
+    "type": "num",
+    "bornes": [
+      -0.31
+    ],
+    "missing": "]-inf ; -0.31]",
+    "methode": "quantiles"
+  },
+  "RATIO_ECR_min": {
+    "type": "num",
+    "bornes": [
+      -0.21
+    ],
+    "missing": "]-inf ; -0.21]",
+    "methode": "quantiles"
+  },
+  "SOLDE_VOLATILITE_3T": {
+    "type": "num",
+    "bornes": [
+      12891.62744140625,
+      114758.73046875
+    ],
+    "missing": null,
+    "methode": "arbre"
+  },
+  "CODITDBDF_PAR_min": {
+    "type": "quali",
+    "groupes": {
+      "0000": "G1",
+      "0002": "G1"
+    },
+    "ordre": [
+      "G1"
+    ],
+    "missing": null,
+    "methode": "modalites"
+  },
+  "SOLDE_PENTE_4T_max": {
+    "type": "num",
+    "bornes": [
+      8233.3,
+      51299.9
+    ],
+    "missing": null,
+    "methode": "xgb"
+  },
+  "SOLDE_PENTE_3T_min": {
+    "type": "num",
+    "bornes": [
+      30000.0
+    ],
+    "missing": null,
+    "methode": "xgb"
+  },
+  "PART_EPARGNE_DANS_AVOIRS_max": {
     "type": "num",
     "bornes": [],
     "missing": null,
@@ -211,14 +365,31 @@
     "missing": null,
     "methode": "modalites"
   },
-  "CRTAD_AG_MVTAFF_IND_0010": {
-    "type": "num",
-    "bornes": [
-      84000.0,
-      420000.0
+  "CODITDBDF_PAR_max": {
+    "type": "quali",
+    "groupes": {
+      "0000": "G1",
+      "0002": "G1"
+    },
+    "ordre": [
+      "G1"
     ],
     "missing": null,
-    "methode": "arbre"
+    "methode": "modalites"
+  },
+  "RATIO_MOUV_AFF_SUR_EPARGNE_min": {
+    "type": "num",
+    "bornes": [],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "SOLDE_PENTE_3T_max": {
+    "type": "num",
+    "bornes": [
+      3700.0
+    ],
+    "missing": null,
+    "methode": "quantiles"
   },
   "RATIO_MOUV_AFF_SUR_EPARGNE": {
     "type": "num",
@@ -226,13 +397,14 @@
     "missing": null,
     "methode": "quantiles"
   },
-  "SOLDE_PENTE_3T": {
+  "CRTAD_AG_MVTAFF_IND_0010_max": {
     "type": "num",
     "bornes": [
-      48000.0
+      130000.0,
+      460000.0
     ],
     "missing": null,
-    "methode": "arbre"
+    "methode": "xgb"
   },
   "Dfo_max_Mm1_Mm3": {
     "type": "num",
@@ -240,13 +412,13 @@
     "missing": "]-inf ; +inf]",
     "methode": "modalites"
   },
-  "CRTAD_IND_0042": {
+  "CRTAD_IND_0042_min": {
     "type": "num",
     "bornes": [
-      5.0
+      6.5
     ],
     "missing": null,
-    "methode": "quantiles"
+    "methode": "arbre"
   },
   "nb_CB_diff": {
     "type": "num",
@@ -260,15 +432,29 @@
     "missing": "]-inf ; +inf]",
     "methode": "modalites"
   },
+  "CRTAD_AG_NBECR_B_max": {
+    "type": "num",
+    "bornes": [],
+    "missing": null,
+    "methode": "quantiles"
+  },
   "nb_DAV": {
     "type": "num",
     "bornes": [],
     "missing": null,
     "methode": "modalites"
   },
-  "CRTAD_IND_0205": {
+  "CRTAD_IND_0205_max": {
     "type": "num",
     "bornes": [],
+    "missing": null,
+    "methode": "quantiles"
+  },
+  "CRTAR_IND_0036_max": {
+    "type": "num",
+    "bornes": [
+      28000.0
+    ],
     "missing": null,
     "methode": "quantiles"
   },
@@ -280,17 +466,23 @@
     "missing": null,
     "methode": "modalites"
   },
-  "CRTAR_IND_0036": {
+  "CRTAD_IND_0205_min": {
     "type": "num",
     "bornes": [],
     "missing": null,
-    "methode": "arbre"
+    "methode": "quantiles"
   },
   "nb_credit_perso": {
     "type": "num",
     "bornes": [],
     "missing": null,
     "methode": "modalites"
+  },
+  "CRTOC_AG_NBJDEB_2T_IND_0015_max": {
+    "type": "num",
+    "bornes": [],
+    "missing": null,
+    "methode": "quantiles"
   },
   "nb_credit_immo__hypotheque": {
     "type": "num",

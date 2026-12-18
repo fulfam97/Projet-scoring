@@ -90,13 +90,20 @@ def iv_by_segment(df: pl.DataFrame, variables: list[str], target: str, segment: 
 
 # --- Règles de découpage : application et table WOE/IV -----------------------
 
-def _fmt(x: float) -> str:
-    return ("-inf" if x < 0 else "+inf") if np.isinf(x) else f"{x:.4g}"
+def _fmt(x: float, chiffres: int = 4) -> str:
+    return ("-inf" if x < 0 else "+inf") if np.isinf(x) else f"{x:.{chiffres}g}"
 
 
 def _libelles(bornes: list[float]) -> list[str]:
+    """Libellés ]a ; b] des classes : 4 chiffres significatifs, davantage si deux libellés se confondraient
+    ou si le libellé s'écarte de la borne réelle (ex. 2,9998 affiché 3, alors que 3 tombe dans la classe suivante)."""
     bords = [-np.inf, *bornes, np.inf]
-    return [f"]{_fmt(a)} ; {_fmt(b)}]" for a, b in zip(bords[:-1], bords[1:])]
+    for chiffres in range(4, 18):
+        fidele = all(abs(float(_fmt(b, chiffres)) - b) <= 1e-6 * max(1.0, abs(b)) for b in bornes if np.isfinite(b))
+        libelles = [f"]{_fmt(a, chiffres)} ; {_fmt(b, chiffres)}]" for a, b in zip(bords[:-1], bords[1:])]
+        if fidele and len(set(libelles)) == len(libelles):
+            return libelles
+    return libelles
 
 
 def appliquer_regle(df: pl.DataFrame, var: str, regle: dict) -> pl.DataFrame:
@@ -263,15 +270,19 @@ def est_monotone(table: pl.DataFrame) -> bool:
 
 def stabilite_regle(df: pl.DataFrame, var: str, target: str, date: str, regle: dict) -> pl.DataFrame:
     """Taux de défaut par classe et par période (4.6). Pour chaque classe : écart relatif minimal avec la
-    classe suivante sur l'ensemble des périodes (négatif = inversion sur au moins une période)."""
+    classe suivante sur l'ensemble des périodes (négatif = inversion sur au moins une période). Les écarts sont
+    calculés sur des taux lissés (d + 0,5) / (n + 1), comme lors de la construction des classes (_fusion) ;
+    les taux affichés restent les taux observés."""
     d = appliquer_regle(df, var, regle).with_columns(df[target].alias("y"), df[date].alias("periode"))
-    long = d.group_by("classe", "ordre", "periode").agg(taux=pl.col("y").mean(), n=pl.len())
+    long = d.group_by("classe", "ordre", "periode").agg(taux=pl.col("y").mean(), nd=pl.col("y").sum(), n=pl.len())
     large = long.pivot(on="periode", index=["classe", "ordre"], values="taux", sort_columns=True).sort("ordre")
+    lisse = (long.with_columns(t=(pl.col("nd") + 0.5) / (pl.col("n") + 1))
+             .pivot(on="periode", index=["classe", "ordre"], values="t", sort_columns=True).sort("ordre"))
     periodes = [c for c in large.columns if c not in ("classe", "ordre")]
     hors_miss = large.filter(pl.col("classe") != "missing")
     taux_global = table_regle(df, var, target, regle).filter(pl.col("classe") != "missing")["taux_defaut"].to_numpy()
-    
-    m = hors_miss.select(periodes).to_numpy().astype(float)
+
+    m = lisse.filter(pl.col("classe") != "missing").select(periodes).to_numpy().astype(float)
     ecart = np.full(hors_miss.height, np.nan)
     if hors_miss.height > 1:
         ecart[:-1] = np.nanmin(_ecarts(m, np.where(np.diff(taux_global) >= 0, 1, -1)), axis=1)
@@ -347,7 +358,7 @@ def regle_par_methode(df: pl.DataFrame, var: str, target: str, methode: str, dat
             "optbinning": lambda: bornes_optbinning(df, var, target, part_min, defauts_min, monotone),
         }[methode]()
         fine = {"type": "num", "bornes": bornes, "missing": None}
-    return regrouper(df, var, target, fine, date, part_min, defauts_min, ecart_min, monotone)
+    return regrouper(df, var, target, fine, date, part_min, defauts_min, ecart_min, monotone) | {"methode": methode}
 
 
 def gini_univarie(df: pl.DataFrame, var: str, target: str, regle: dict, ref: pl.DataFrame | None = None) -> float:
@@ -494,10 +505,11 @@ def presenter_synthese(synthese: pl.DataFrame, selection: pl.DataFrame | None = 
     else:
         synthese = synthese.with_columns(redondante_avec=pl.lit(None, dtype=pl.String))
     valide = "retenue" if selection is not None else "découpage valide"
+    revoir = "écartée" if selection is not None else "à revoir"
     verdict = (
         pl.when(pl.col("n_classes") == 1).then(pl.lit("écartée : une seule classe"))
-        .when(~pl.col("stable")).then(pl.lit("à revoir : instable dans le temps"))
-        .when(~pl.col("ordre_conserve_test")).then(pl.lit("à revoir : ordre des classes non conservé sur le test"))
+        .when(~pl.col("stable")).then(pl.lit(f"{revoir} : instable dans le temps"))
+        .when(~pl.col("ordre_conserve_test")).then(pl.lit(f"{revoir} : ordre des classes non conservé sur le test"))
         .when(pl.col("redondante_avec").is_not_null())
         .then(pl.lit("écartée : redondante avec ") + pl.col("redondante_avec"))
         .when(pl.col("iv_test") > iv_suspect).then(pl.lit(f"{valide} : IV élevée, vérifier la fuite"))
@@ -574,27 +586,36 @@ def redondances_classes(df: pl.DataFrame, regles: dict[str, dict], seuil: float 
         pl.col("v_cramer") >= seuil).sort("v_cramer", descending=True)
 
 
-def selection_non_redondante(synthese: pl.DataFrame, paires: pl.DataFrame, iv_min: float = 0.02) -> pl.DataFrame:
-    """Statut de chaque variable après binning : parcours par IV test décroissante, une variable est écartée
-    si elle est trop liée (V de Cramér) à une variable déjà retenue, qui devient sa représentante."""
+def selection_non_redondante(synthese: pl.DataFrame, paires: pl.DataFrame, iv_min: float = 0.02,
+                             critere: str = "iv_train") -> pl.DataFrame:
+    """Statut de chaque variable après binning. Seules peuvent être retenues les variables au découpage valide
+    (au moins 2 classes, stable chaque mois, ordre des classes conservé sur le test) et discriminantes
+    (critere >= iv_min). Parcours par `critere` décroissant (IV d'apprentissage : le test ne départage pas) ;
+    une variable est écartée si elle est trop liée (V de Cramér) à une variable déjà retenue, sa représentante."""
     voisins = {}
     for a, b in zip(paires["var1"], paires["var2"]):
         voisins.setdefault(a, set()).add(b)
         voisins.setdefault(b, set()).add(a)
+    valide = (pl.col("n_classes") >= 2) & pl.col("stable") & pl.col("ordre_conserve_test")
     retenues, redondante = [], {}
-    for v in synthese.filter(pl.col("iv_test") >= iv_min).sort("iv_test", descending=True)["variable"]:
+    for v in synthese.filter(valide & (pl.col(critere) >= iv_min)).sort(critere, descending=True)["variable"]:
         representante = next((k for k in retenues if k in voisins.get(v, ())), None)
         if representante is None:
             retenues.append(v)
         else:
             redondante[v] = representante
-    return synthese.select("variable", "methode", "n_classes", "iv_test", "gini_test").with_columns(
+    return synthese.select(
+        "variable", "methode", "n_classes", "iv_train", "iv_test", "gini_test", "stable", "ordre_conserve_test"
+    ).with_columns(
         redondante_avec=pl.col("variable").replace_strict(redondante, default=None, return_dtype=pl.String)
     ).with_columns(
-        statut=pl.when(pl.col("iv_test") < iv_min).then(pl.lit("écartée : non discriminante après binning"))
+        statut=pl.when(pl.col("n_classes") < 2).then(pl.lit("écartée : une seule classe"))
+        .when(~pl.col("stable")).then(pl.lit("écartée : instable dans le temps"))
+        .when(~pl.col("ordre_conserve_test")).then(pl.lit("écartée : ordre des classes non conservé sur le test"))
+        .when(pl.col(critere) < iv_min).then(pl.lit("écartée : non discriminante après binning"))
         .when(pl.col("redondante_avec").is_not_null()).then(pl.lit("écartée : redondante"))
         .otherwise(pl.lit("retenue"))
-    ).sort("iv_test", descending=True)
+    ).sort(critere, descending=True)
 
 
 def woe_encode_regles(df: pl.DataFrame, regles: dict[str, dict], target: str, ref: pl.DataFrame | None = None) -> pl.DataFrame:
