@@ -270,15 +270,6 @@
     "missing": null,
     "methode": "arbre"
   },
-  "AGE_PP_EN_MOIS_min": {
-    "type": "num",
-    "bornes": [
-      470.0,
-      710.0
-    ],
-    "missing": null,
-    "methode": "quantiles"
-  },
   "NBJ_ARR_SS": {
     "type": "num",
     "bornes": [],

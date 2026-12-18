@@ -1,0 +1,2177 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---------- Encodage, langue ----------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\IfFileExists{icomma.sty}{\usepackage{icomma}}{}  % virgule décimale : 0,829 sans espace parasite
+
+% ---------- Mise en page ----------
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{changepage}
+\usepackage{adjustbox}
+
+% ---------- Maths (WOE, PDO, Gini...) ----------
+\usepackage{amsmath, amssymb}
+
+% ---------- Tableaux, figures ----------
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{float}
+\usepackage{graphicx}
+\graphicspath{{../outputs/figures/}{outputs/figures/}{figures/}}  % compile depuis rapport/ ou depuis la racine
+\usepackage{caption}
+\usepackage{subcaption}
+
+% ---------- Couleurs, code ----------
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tcolorbox}
+\tcbuselibrary{listingsutf8, skins}
+
+\definecolor{keywordcolor}{rgb}{0, 0.5, 0}
+\definecolor{classnamecolor}{rgb}{0, 0, 0.5}
+\definecolor{commentcolor}{rgb}{0.5, 0.3, 0.1}
+\definecolor{stringcolor}{rgb}{0.6, 0, 0}
+\definecolor{functioncolor}{rgb}{0.1, 0.1, 0.1}
+\definecolor{bgcolor}{rgb}{0.95, 0.95, 0.95}
+
+\newtcblisting{pythoncode}{
+    listing engine=listings,
+    colback=bgcolor, colframe=black,
+    listing only,
+    listing options={
+        language=Python,
+        basicstyle=\ttfamily\small,
+        keywordstyle=\color{keywordcolor}\bfseries,
+        commentstyle=\color{commentcolor},
+        stringstyle=\color{stringcolor},
+        identifierstyle=\color{functioncolor},
+        emph={pl, np, sm, xgb},              % librairies du projet
+        emphstyle=\color{classnamecolor}\bfseries,
+        numbers=left, numberstyle=\tiny\color{gray},
+        breaklines=true, tabsize=4,
+        showspaces=false, showstringspaces=false,
+        morekeywords={with,False,True,as,None},
+        inputencoding=utf8, extendedchars=true,
+        literate={é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1
+                 {É}{{\'E}}1 {À}{{\`A}}1 {à}{{\`a}}1
+                 {ç}{{\c{c}}}1 {Ç}{{\c{C}}}1 {â}{{\^a}}1
+                 {ä}{{\"a}}1 {û}{{\^u}}1 {ù}{{\`u}}1
+                 {î}{{\^i}}1 {ï}{{\"i}}1 {ô}{{\^o}}1
+                 {ö}{{\"o}}1 {œ}{{\oe}}1
+    },
+    left=5pt, right=5pt, top=5pt, bottom=5pt,
+    enhanced, boxrule=0.5pt, sharp corners
+}
+
+% ---------- Liens (en dernier) ----------
+\usepackage[hidelinks]{hyperref}
+
+% ---------- Commandes du rapport ----------
+\newcommand{\champ}[1]{\caption*{\hfill Champ : #1}}
+\newcommand{\source}[1]{\caption*{\hfill Source : #1}}
+\newcommand{\note}[1]{\caption*{\hfill \textit{Note : }#1}}
+\newcommand{\notelec}[1]{\caption*{\hfill Note de lecture : #1}}
+
+% Responsable d'une partie (comme dans les notebooks)
+\newcommand{\responsable}[1]{\noindent\textit{\small Responsable : #1}\par\medskip}
+
+% Segments
+\newcommand{\SA}{\textsc{sa}}   % mono-détenus sans engagement
+\newcommand{\SB}{\textsc{sb}}   % mono-détenus avec engagement
+\newcommand{\SM}{\textsc{sm}}   % multi-détenus
+\newcommand{\SU}{\textsc{su}}   % modèle unique : toute la population, sans segmentation (D0)
+\begin{document}
+
+% ================= Page de garde =================
+\begin{titlepage}
+\begin{center}
+\IfFileExists{logoensai.png}{\includegraphics[width=0.7\textwidth]{logoensai.png}\\[2cm]}{\vspace*{4cm}}
+
+{\Large Projet de Scoring --- Rapport final}\\[0.6cm]
+
+\rule{\linewidth}{0.4mm}\\[0.4cm]
+{\LARGE\bfseries Modèle de scoring PD sur la clientèle Retail}\\[0.3cm]
+\rule{\linewidth}{0.4mm}\\[3cm]
+
+\begin{minipage}[t]{0.48\textwidth}
+\begin{flushleft}\large
+\emph{\underline{Étudiants}}\\[0.1cm]
+Anis \textsc{ZEBICHE}\\
+Cheikna \textsc{YATABARE}\\
+Maxime \textsc{THIONG-LY}
+\end{flushleft}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.48\textwidth}
+\begin{flushright}\large
+\emph{\underline{Encadrant}}\\[0.1cm]
+Clément \textsc{GABAS}
+\end{flushright}
+\end{minipage}
+
+\vfill
+{\large Décembre 2026}
+\end{center}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\begin{table}[H]
+\centering
+\small
+\caption{Nomenclature utilisée dans le rapport}
+\label{tab:nomenclature}
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+\textbf{Terme} & \textbf{Signification} \\
+\midrule
+Méthode commune & démarche appliquée à l'identique à tous les modèles : discrétisation, sélection des variables, grille PDO, CHR et échelle maître \\
+Segmentation retenue (D4) & découpage de la population selon le nombre de titulaires, puis la présence d'un engagement \\
+\SA, \SB, \SM & segments de D4 : mono-détenus sans engagement, mono-détenus avec engagement, multi-détenus \\
+Modèles par segment & les trois modèles \SA, \SB{} et \SM, estimés chacun sur son segment \\
+Modèle unique (\SU) & un seul modèle estimé sur toute la population, sans segmentation, avec la méthode commune et sur les mêmes dossiers ; il sert de \textbf{référence} à chaque étape \\
+D0 à D7 & découpages candidats étudiés pour la segmentation (D0 : aucune segmentation) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\begin{table}[H]
+\centering
+\small
+\caption{Conventions communes aux trois segments et au modèle unique}
+\label{tab:conventions}
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+\textbf{Élément} & \textbf{Choix retenu} \\
+\midrule
+Cible & entrée en défaut dans les 12 mois suivant la date d'observation (\texttt{ddefaut\_ndb}) \\
+Périmètre & exclusion des dossiers déjà en défaut (\texttt{NBJ\_ARR\_SS} $\geq 90$) et des mineurs \\
+Échantillons & apprentissage / test 70 / 30 tirés par client, stratifiés défaut $\times$ mois ; validation interne de 20\,\% ; validation croisée à 5 plis par client ; OOT fourni séparément \\
+Valeurs manquantes & conservées comme modalité à part entière \\
+Discrétisation & WOE / IV ; écart de risque d'au moins 30\,\% entre classes voisines \textbf{chaque mois} \\
+Modèle & régression logistique sur indicatrices, modalité 1 = référence ; modèle concurrent obligatoire \\
+Sélection & stepwise par ordre de liaison, puis guidé par l'importance du modèle concurrent ; une variable entre si elle est significative, garde des coefficients monotones et fait gagner du Gini en validation croisée \\
+Grille & méthode PDO : 600 points pour une cote de 50, 20 points pour doubler la cote \\
+CHR & stabilité en risque (30\,\% chaque mois) et en volume, homogénéité intra, hétérogénéité inter \\
+Échelle maître & 11 grades, bornes de PD qui doublent ; rattachement par le taux observé de la CHR \\
+Classe jamais observée & points de la classe la plus risquée de la variable \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\newpage
+% Budget : 20 à 30 pages hors annexes. La méthode du cours n'est pas réexpliquée :
+% on donne les choix faits et ce qui les justifie. Pages indicatives en tête de section.
+
+% =================================================================
+\newpage
+\thispagestyle{empty}          % pas de numéro de page
+               % centrage vertical (haut)
+
+\begin{center}
+  {\LARGE\scshape Remerciements}\\[6pt]
+  \rule{0.3\textwidth}{0.5pt}
+\end{center}
+\phantomsection                % utile si hyperref est chargé
+\addcontentsline{toc}{section}{Remerciements}
+
+\vspace{0.5cm}
+
+\begin{center}
+\begin{minipage}{0.95\textwidth}
+  \large
+  \linespread{1.5}\selectfont
+  \setlength{\parskip}{1.2em}
+
+  Nous tenons à remercier \textbf{Clément Gabas}, notre tuteur et encadrant, pour son accompagnement tout au long de ce projet.
+
+  Sa disponibilité et la justesse de ses conseils nous ont aidés à chaque étape, de la segmentation de la population jusqu'à la quantification du risque. Ses remarques critiques et ses suggestions méthodologiques nous ont obligés à justifier chacun de nos choix. Elles nous ont aussi poussés à approfondir nos analyses et à adopter la rigueur qu'exige un dossier de validation.
+
+  Au-delà de l'apport technique, sa bienveillance et son professionnalisme ont fait de ce travail une expérience enrichissante, sur le plan humain autant qu'académique. Nous lui sommes reconnaissants pour l'attention qu'il a portée à notre travail et pour la confiance qu'il nous a accordée.
+\end{minipage}
+\end{center}
+
+\vspace{1.5cm}
+
+
+\vspace*{\fill}                % centrage vertical (bas)
+\newpage
+\section{Introduction}\label{sec:intro}
+
+L'évaluation du risque de crédit des particuliers repose, dans les établissements bancaires, sur des \textbf{systèmes de notation interne} qui associent à chaque client une probabilité de défaut (PD). Ces systèmes servent à la fois à l'octroi, au pilotage du portefeuille et au calcul des exigences de fonds propres : ils doivent donc être \textbf{discriminants}, \textbf{stables dans le temps} et \textbf{justifiables} devant une fonction de validation.\\
+
+Ce projet a pour objectif de construire un tel système pour la \textbf{clientèle Retail}, de la segmentation de la population jusqu'à l'\textbf{échelle maître}. Il couvre toute la chaîne de \textit{risk differentiation} : préparation et discrétisation des variables, régression logistique, grille de score, puis regroupement des clients en \textbf{classes homogènes de risque (CHR)}. Le rapport est rédigé comme un \textbf{dossier de validation} : chaque décision (variable retenue ou écartée, seuil, méthode) est justifiée, et les points volontairement laissés de côté sont signalés.\\
+
+La base de développement est un échantillon mensuel de dossiers observés de \textbf{janvier à avril 2021}, soit environ 78\,000 dossiers par mois. Elle provient d'un tirage stratifié par mois et par statut de défaut, au même taux d'environ 1,5\,\% dans chaque strate : le taux de défaut brut est égal au taux pondéré, l'échantillon est donc représentatif et ne demande \textbf{pas de correction de l'intercept}. Les poids de sondage, qui suffisent à retrouver la cible, sont exclus de toutes les analyses. La cible \texttt{ddefaut\_ndb} vaut 1 si le dossier entre en défaut dans les \textbf{12 mois} suivant la date d'observation. Un échantillon \textbf{Out-of-Time (OOT)}, fourni séparément, porte sur \textbf{décembre 2024}. Il sert uniquement à mesurer la tenue du modèle dans le temps.\\
+
+La \textbf{calibration} (\textit{risk quantification} : Long Run Average, Margin of Conservatism) n'est pas traitée. Avec une seule année de défauts observée, 2021, une moyenne de long terme ne serait de toute façon pas estimable sur ces données. L'échelle maître rattache donc chaque CHR à un grade d'après son \textbf{taux de défaut observé} en apprentissage : elle ordonne le risque sans en donner le niveau réglementaire.\\
+
+La population sera découpée en trois segments, chacun sous la responsabilité d'un membre de l'équipe :
+\begin{itemize}
+    \item \textbf{\SA{} --- mono-détenus sans engagement :} Cheikna \textsc{Yatabare} ;
+    \item \textbf{\SB{} --- mono-détenus avec engagement :} Maxime \textsc{Thiong-Ly} ;
+    \item \textbf{\SM{} --- multi-détenus (comptes joints) :} Anis \textsc{Zebiche}.
+\end{itemize}
+
+\vspace{20pt}
+Les trois modèles partagent les conventions du tableau~\ref{tab:conventions} et une \textbf{méthode commune}, appliquée à l'identique à chaque segment et au modèle unique (\SU), qui sert de référence. Chaque membre est responsable de son segment : application de la méthode, contrôle et analyse des résultats. L'ensemble est reproductible : sept notebooks exécutés dans l'ordre (0 à 5, dont un notebook 3a consacré à la recherche du modèle) appellent des fonctions communes.
+Nous présenterons d'abord la construction des bases et la segmentation, puis la préparation des variables, leur discrétisation et l'estimation des modèles. Nous analyserons ensuite les performances, en développement et sur l'OOT, avant de présenter les grilles de score, les modèles challengers, les CHR et l'échelle maître. La conclusion revient sur les limites et les préconisations.
+
+\newpage
+\section{Construction des bases, échantillonnage et segmentation}\label{sec:bases}
+
+\subsection{Base de développement}
+
+La base de développement compte \textbf{312\,265 dossiers} et 390 variables, répartis de façon équilibrée sur quatre dates d'observation mensuelles (environ 78\,000 dossiers par mois, de janvier à avril 2021). Il s'agit d'un échantillon mensuel et non d'un panel : \textbf{98\,\% des clients n'apparaissent qu'un seul mois}. Le découpage apprentissage / test se fait néanmoins par client, pour qu'aucun client ne figure des deux côtés.\\
+
+\textbf{Plan de sondage.} La base est un échantillon tiré du portefeuille. Les poids de sondage (\texttt{SamplingWeight}) valent tous environ 66,67 : chaque dossier de la base représente environ 67 dossiers du portefeuille, soit un taux de tirage d'environ 1,5\,\%. Ce taux est le même pour les clients sains et pour les clients en défaut, et le même chaque mois. Les défauts ne sont donc pas sur-représentés, contrairement à une pratique courante quand la cible est rare : le taux de défaut de la base (\textbf{0,781\,\%}) est égal au taux pondéré, c'est-à-dire à celui du portefeuille. Les probabilités estimées n'auront pas à être redressées (\textbf{pas de correction de l'intercept}). Deux variables sont en revanche exclues de toutes les analyses : les poids des défauts (de 66,564 à 66,657) et ceux des sains (de 66,666 à 66,667) ne se chevauchent pas, si bien que \texttt{SamplingWeight} et \texttt{SelectionProb} révèlent directement la cible.\\
+
+\textbf{La cible dans le temps.} La cible \texttt{ddefaut\_ndb} vaut 1 si le dossier entre en défaut dans les \textbf{12 mois} suivant la date d'observation. Le taux de défaut est stable de janvier à mars (autour de 0,75\,\%), puis monte à \textbf{0,87\,\% en avril} (figure~\ref{fig:defaut_mensuel}) ; l'écart est significatif (test du $\chi^2$, $p = 0{,}0015$). Cette hausse permet un contrôle de qualité : un dossier observé en avril 2021 doit être suivi jusqu'en avril 2022. Si les données avaient été extraites avant la fin de cette période, une partie de ses défauts manquerait et le taux des derniers mois \textit{baisserait} artificiellement. Le taux monte au contraire : rien n'indique une cible incomplète. La hausse d'avril pèse peu sur le Gini, qui mesure l'ordonnancement et non le niveau ; la stabilité des découpages et des classes est en revanche contrôlée \textbf{mois par mois} dans toute la suite.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{defaut_mensuel_dev.png}
+\caption{Volume et taux de défaut à 12 mois par mois d'observation (base de développement)}
+\label{fig:defaut_mensuel}
+\end{figure}
+
+\subsection{Définition du périmètre}\label{sec:perimetre}
+
+Les variables \texttt{type\_PM\_PP} et \texttt{code\_marche\_v2} sont constantes : tous les dossiers sont des personnes physiques du marché des particuliers. Elles n'appellent aucun filtre et sont retirées de la modélisation. Deux exclusions ont été ensuite retenues :
+\begin{itemize}
+    \item \textbf{Dossiers déjà en défaut à la date d'observation} (\texttt{NBJ\_ARR\_SS} $\geq 90$, définition réglementaire du défaut) : 170 dossiers, dont 72\,\% font défaut dans l'année. Ils pèsent 5\,\% des défauts pour 0,05\,\% de la population. Un dossier déjà en défaut n'a pas de probabilité de défaut à estimer ; le garder apprendrait au modèle à reconnaître des défauts existants et gonflerait artificiellement le Gini.
+    \item \textbf{Mineurs} : 48\,407 dossiers sur la base initiale (15,5\,\%) pour seulement 24 défauts. Un mineur n'a pas la capacité juridique de contracter un crédit ; ces dossiers, très faciles à classer, gonfleraient le Gini sans rien apporter. Ils relèveraient d'une règle simple hors modèle.
+\end{itemize}
+
+D'autres populations ont été examinées puis \textbf{conservées} :
+\begin{itemize}
+    \item \textbf{Défaut au cours des trois derniers mois} (\texttt{Dfo\_max\_Mm1\_Mm3} $= 1$) : 452 dossiers, dont 25\,\% font défaut dans l'année. Ce taux élevé mais loin de 100\,\% désigne des dossiers récemment sortis du défaut, et non des défauts en cours. L'information est connue à la date d'observation : elle sert de risk driver.
+    \item \textbf{Banque Privée et Gestion de Fortune} (\texttt{cod\_axe\_unite} = 2 ou 3) : 3,7\,\% des dossiers et 35 défauts. Ce sont des particuliers, que le modèle doit couvrir ; trop peu de défauts pour un segment propre, ils forment une modalité d'une variable du modèle.
+    \item \textbf{Date de retour au sain manquante} (14 dossiers) et \textbf{défaut non résolu} (2 dossiers) : aucun défaut, effectif négligeable.
+\end{itemize}
+La variable \texttt{DATE\_DERNIER\_DFO} n'a pas pu servir à repérer les défauts à date : elle s'arrête au 31 décembre 2020, avant la première observation. Le seul indicateur fiable est \texttt{NBJ\_ARR\_SS}. Les mêmes filtres sont appliqués à l'échantillon OOT.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Construction du périmètre (développement et OOT)}
+\label{tab:perimetre}
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{\textbf{Développement (2021)}} & \multicolumn{3}{c}{\textbf{OOT (décembre 2024)}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+\textbf{Étape} & \textbf{Dossiers} & \textbf{Défauts} & \textbf{Taux} & \textbf{Dossiers} & \textbf{Défauts} & \textbf{Taux} \\
+\midrule
+Base initiale & 312\,265 & 2\,439 & 0,78\,\% & 573\,253 & 7\,317 & 1,28\,\% \\
+\quad Exclusion : défaut à date & 312\,095 & 2\,316 & 0,74\,\% & 567\,670 & 5\,394 & 0,95\,\% \\
+\quad Exclusion : mineurs & 263\,690 & 2\,294 & 0,87\,\% & 488\,048 & 5\,300 & 1,09\,\% \\
+\midrule
+\textbf{Périmètre final} & \textbf{263\,690} & \textbf{2\,294} & \textbf{0,87\,\%} & \textbf{488\,048} & \textbf{5\,300} & \textbf{1,09\,\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Dossiers joints}
+
+Pour les \textbf{58\,947 dossiers multi-détenus} (\texttt{nb\_tiers} $> 1$), les variables individuelles (âge, ancienneté, comportement de compte) ne sont pas renseignées : la base fournit à la place le minimum, le maximum et la médiane des membres du foyer (suffixes \texttt{\_min}, \texttt{\_max}, \texttt{\_med}). À l'inverse, ces versions agrégées sont vides pour les dossiers à un seul titulaire.\\
+
+Cette double structure pose problème pour toutes les analyses menées sur \textbf{l'ensemble de la population} (tests de segmentation, analyse factorielle, comparaison à un modèle unique) : chaque variable individuelle aurait une modalité « manquant » qui signifierait en réalité « dossier joint ». Nous avons donc regroupé chaque variable et sa version agrégée en une seule colonne, en prenant la valeur individuelle quand elle existe et la \textbf{médiane du foyer} sinon (71 variables). Pour trois codes sans médiane (les deux indicateurs d'interdit bancaire \texttt{CODITDBDF\_PAR}, \texttt{CODITDBDF\_PRO} et l'axe de clientèle), nous retenons le \textbf{maximum}, par prudence : si un membre du foyer est interdit bancaire, le dossier l'est.\\
+
+Pour le modèle propre aux multi-détenus, ce regroupement ne change rien : la colonne regroupée y vaut exactement la médiane du foyer, et les versions \texttt{\_min} et \texttt{\_max} restent disponibles comme variables candidates. C'est précisément cette information propre au foyer que la segmentation permet d'exploiter (section~\ref{sec:segmentation}). Deux limites demeurent :
+\begin{itemize}
+    \item \textbf{Montants :} pour un couple, la médiane vaut la moyenne des deux membres et sous-estime ce que détient le foyer.
+    \item \textbf{CSP :} \texttt{CODACVPRO\_modif} n'a pas de version agrégée et reste manquante pour les dossiers joints.
+\end{itemize}
+
+\subsection{Segmentation de la population}\label{sec:segmentation}
+
+Nous cherchons la \textbf{meilleure segmentation} de la population en deux à quatre groupes, qui auront chacun leur propre modèle. « Meilleure » s'entend à la fois du point de vue \textbf{métier} (des clientèles identifiables et cohérentes) et du point de vue \textbf{statistique} (des groupes dont les risk drivers diffèrent réellement). La démarche procède en deux temps (tableau~\ref{tab:demarche_segmentation}) :
+\begin{itemize}
+    \item \textbf{Trouver des candidats.} Trois approches complémentaires font émerger les coupures possibles : les logiques naturelles de la relation bancaire, testées variable par variable ; les croisements de variables proposés par un arbre de décision ; la structure de la population révélée sans la cible, par une analyse factorielle suivie d'une classification non supervisée.
+    \item \textbf{Tester les candidats.} Les coupures ainsi trouvées sont assemblées en sept découpages, fixés à l'avance, puis comparées par le test formel du cours (modèle poolé contre modèle avec interactions), complété par un contrôle de stabilité dans le temps.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Démarche de recherche de la segmentation}
+\label{tab:demarche_segmentation}
+\small
+\begin{tabularx}{\textwidth}{llXl}
+\toprule
+\textbf{Temps} & \textbf{Approche} & \textbf{Question posée} & \textbf{Outil} \\
+\midrule
+\multirow{3}{*}{Trouver} & Logique bancaire & quelles caractéristiques de la relation séparent des clientèles de risque différent ? & V de Cramér, volumes \\
+ & Croisements & quelles combinaisons de variables font le plus varier le risque ? & arbre CART \\
+ & Structure naturelle & comment la population se regroupe-t-elle d'elle-même, sans la cible ? & AFDM, k-means \\
+\midrule
+\multirow{2}{*}{Tester} & Test formel & les risk drivers diffèrent-ils entre segments ? & LR, AIC, BIC \\
+ & Stabilité & les écarts entre segments tiennent-ils chaque mois ? & taux mensuels \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Définitions et critères de choix}
+
+Les découpages étudiés reposent sur quelques notions, utilisées dans toute la suite :
+\begin{itemize}
+    \item \textbf{Engagement :} tout produit de crédit détenu par le client, facilité ou crédit amortissable. Un client \textit{sans engagement} ne détient aucun crédit.
+    \item \textbf{Facilités seules :} découvert autorisé ou carte à débit différé, sans crédit amortissable.
+    \item \textbf{Crédit amortissable :} crédit immobilier, à la consommation ou à moyen et long terme.
+    \item \textbf{Mono-détenu / multi-détenu :} dossier à un seul titulaire / à plusieurs titulaires (compte joint).
+\end{itemize}
+
+\vspace{20pt}
+Une variable très liée au défaut n'est pas pour autant une bonne variable de segmentation : elle est souvent mieux utilisée comme variable du modèle. Chaque découpage est donc jugé sur quatre critères, fixés avant toute analyse :
+\begin{itemize}
+    \item \textbf{Sens métier :} les segments correspondent à des clientèles identifiables par une règle simple, connue à la date de notation.
+    \item \textbf{Risk drivers différents :} si les mêmes variables ont le même effet dans chaque segment, un modèle unique contenant la variable de segmentation fait aussi bien que plusieurs modèles. Un simple écart de taux de défaut ne suffit donc pas ; ce critère est tranché par le test du modèle poolé contre le modèle avec interactions.
+    \item \textbf{Volume :} quelques centaines de défauts au moins par segment, pour estimer un modèle.
+    \item \textbf{Stabilité :} les écarts entre segments se retrouvent tous les mois.
+\end{itemize}
+
+\subsubsection{Trouver des candidats: les logiques de la relation bancaire}
+
+Nous partons des logiques naturelles de la relation entre le client et la banque. Une douzaine d'indicateurs simples ont été construits (détention d'un crédit, type de crédit, compte joint, ancienneté, historique de défaut\ldots) puis testés un à un : lien avec le défaut (V de Cramér), défauts du plus petit groupe qu'ils formeraient, et sens métier (tableau~\ref{tab:candidats}). Le classement par V de Cramér ne suffit pas : les variables les plus liées au défaut, comme l'historique de défaut ou l'ancienneté, sont d'abord des \textit{risk drivers}, qu'il vaut mieux garder dans le modèle que d'utiliser comme coupure. Deux candidats en ressortent : la \textbf{présence d'un engagement} et le \textbf{type de crédit}.
+
+\begin{table}[H]
+\centering
+\caption{Candidats de segmentation testés un par un}
+\label{tab:candidats}
+\small
+\begin{tabularx}{\textwidth}{lrrX}
+\toprule
+\textbf{Candidat} & \shortstack{\textbf{V de}\\\textbf{Cramér}} & \shortstack{\textbf{Défauts}\\\textbf{min.}$^{a}$} & \textbf{Motif} \\
+\midrule
+\multicolumn{4}{l}{\textit{Retenus}} \\
+\quad \textbf{Type de crédit} & 0,040 & 2$^{b}$ & sans engagement, facilités seules, crédit amortissable : sens métier clair \\
+\quad \textbf{Présence d'un engagement} & 0,026 & 515 & deux relations bancaires (0,55\,\% contre 1,05\,\% de défaut) \\
+\midrule
+\multicolumn{4}{l}{\textit{Testés comme découpage}} \\
+\quad Ancienneté (4 tranches) & 0,053 & 193 & de 3\,\% de défaut avant un an à 0,7\,\% après cinq ans \\
+\quad Multi-détenu & 0,022 & 284 & recommandation du référent \\
+\midrule
+\multicolumn{4}{l}{\textit{Écartés}} \\
+\quad Historique de défaut & 0,086 & 374 & 2,4\,\% des dossiers : risk driver plutôt que coupure \\
+\quad CSP & 0,052 & 0 & 59 modalités, à regrouper au binning \\
+\quad Âge (4 tranches) & 0,036 & 334 & critère sensible \\
+\quad Découvert utilisé & 0,026 & 625 & recouvre la présence d'un engagement \\
+\quad Crédit renouvelable & 0,013 & 214 & 6\,\% des dossiers \\
+\quad Activité professionnelle & 0,013 & 1 & manquante pour 99\,\% des dossiers \\
+\quad Clientèle patrimoniale & 0,012 & 31 & trop peu de défauts \\
+\quad Compte inactif & 0,000 & 157 & aucun lien avec le défaut ($p = 0{,}95$) \\
+\bottomrule
+\end{tabularx}
+
+\vspace{2pt}
+\begin{minipage}{\textwidth}
+\footnotesize
+$^{a}$ Nombre de défauts de la modalité qui en compte le moins, c'est-à-dire du plus petit segment qu'on obtiendrait en coupant sur cette variable (critère de volume).\\
+$^{b}$ La modalité « crédit à moyen et long terme » (2 défauts) est regroupée avec les autres crédits amortissables.
+\end{minipage}
+\end{table}
+
+\subsubsection{Trouver des candidats (2) : les croisements de variables}
+
+Les tests variable par variable ne voient pas les croisements : un risque élevé peut naître de la combinaison de deux caractéristiques. Un \textbf{arbre CART} peu profond, aux feuilles d'au moins 5\,\% de la population, cherche ces combinaisons (tableau~\ref{tab:cart}). Sa première coupure porte sur l'\textbf{ancienneté de la relation}, au seuil de 162 mois (\textbf{13,5 ans}) ; la seconde sur le \textbf{type de crédit}. Parmi les clients récents, ceux qui n'ont que des facilités sont les plus risqués (2,29\,\%, et 3,70\,\% pour ceux arrivés depuis moins de cinq ans) ; à l'opposé, les clients de plus de 32 ans d'ancienneté (384 mois) sans crédit à la consommation ne font que 0,20\,\% de défaut. L'arbre confirme donc le type de crédit et, en particulier, le groupe des facilités seules, et fait émerger un nouveau candidat : l'\textbf{ancienneté}. Comme il cherche les coupures qui font varier le \textit{niveau} de risque, sans dire si les risk drivers changent, l'ancienneté est testée comme découpage sans être retenue d'office.
+
+\begin{table}[H]
+\centering
+\caption{Feuilles de l'arbre CART de profondeur 2 (périmètre de développement)}
+\label{tab:cart}
+\small
+\begin{tabular}{lrr}
+\toprule
+\textbf{Règle} & \textbf{Part des dossiers} & \textbf{Taux de défaut} \\
+\midrule
+Ancienneté $\leq$ 13,5 ans et facilités seules & 13,5\,\% & \textbf{2,29\,\%} \\
+Ancienneté $>$ 13,5 ans et crédit à la consommation & 8,1\,\% & 1,19\,\% \\
+Ancienneté $\leq$ 13,5 ans, autres situations & 24,8\,\% & 0,98\,\% \\
+Ancienneté $>$ 13,5 ans, sans crédit à la consommation & 53,7\,\% & \textbf{0,41\,\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Trouver des candidats (3) : la structure naturelle de la population}
+
+Les deux approches précédentes utilisent la cible : elles risquent de retenir des coupures qui reflètent un niveau de risque plutôt qu'une clientèle. Nous regardons donc aussi comment la population se structure d'elle-même, sans la cible. Une \textbf{analyse factorielle de données mixtes} (AFDM, l'équivalent de l'ACP pour des variables quantitatives et qualitatives mélangées) sur les variables de relation bancaire fait ressortir deux dimensions : le premier axe (\textbf{21\,\%} de la variance) est porté par l'équipement en crédit (type de crédit, nombre de produits, découvert, crédit renouvelable), le second (\textbf{15\,\%}) par le cycle de vie du client (ancienneté et âge). Le nombre de titulaires ne pèse presque pas sur les premiers axes. Sur le plan factoriel (figure~\ref{fig:afdm}), les trois groupes du type de crédit occupent des zones distinctes, alors que les multi-détenus sont mélangés aux autres.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{afdm_plan_factoriel.png}
+\caption{Premier plan factoriel de l'AFDM, coloré selon le type de crédit (gauche) et selon la segmentation mono / multi-détenus et engagement (droite)}
+\label{fig:afdm}
+\end{figure}
+
+Une \textbf{classification k-means} sur les quatre premiers axes donne la meilleure séparation avec quatre groupes (silhouette de \textbf{0,47}, contre 0,41 pour trois et 0,32 pour deux), tous faciles à décrire (tableau~\ref{tab:kmeans}). Sans regarder la cible, la population se structure donc presque exactement selon le type de crédit (V de Cramér proche de 1 avec ce découpage), et beaucoup moins selon la séparation entre mono et multi-détenus (V de Cramér de 0,68). Le k-means sépare en outre le crédit immobilier du crédit à la consommation, de risques très différents, mais l'immobilier seul ne compte qu'environ 120 défauts : cet écart sera pris en compte par une variable du modèle.
+
+\begin{table}[H]
+\centering
+\caption{Groupes du k-means (quatre groupes, sans la cible)}
+\label{tab:kmeans}
+\small
+\begin{tabularx}{\textwidth}{lXrr}
+\toprule
+\textbf{Groupe} & \textbf{Profil} & \textbf{Dossiers} & \textbf{Taux de défaut} \\
+\midrule
+C1 & crédit immobilier (99\,\%), souvent en compte joint (61\,\%) & 30\,431 & 0,38\,\% \\
+C2 & aucun crédit (100\,\%) & 94\,339 & 0,55\,\% \\
+C3 & facilités seules (100\,\%) & 104\,543 & 1,10\,\% \\
+C4 & crédit à la consommation (96\,\%), crédit renouvelable fréquent (42\,\%) & 34\,377 & 1,46\,\% \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Tester les candidats (1) : découpages et test formel}
+
+Les trois approches font émerger les mêmes pistes : la présence d'un engagement et le type de crédit (logique bancaire, confirmée par l'arbre et retrouvée par le k-means), et l'ancienneté (proposée par l'arbre). S'y ajoute la séparation des mono et multi-détenus, recommandée par notre référent. Elle se défend côté métier : un foyer n'est pas un individu, et l'information disponible n'est pas la même pour les dossiers joints (médianes du foyer, listes de codes). Ces coupures sont assemblées en sept découpages, notés \textbf{D1 à D7}, fixés \textit{avant} de regarder les résultats du test (tableau~\ref{tab:volumes}). Les multi-détenus ne comptant que 284 défauts, ils forment toujours un seul segment ; c'est le groupe des mono-détenus que l'on coupe. Tous les segments comptent au moins 284 défauts : les sept découpages respectent le critère de volume.\\
+
+Pour alléger la lecture, les trois segments du découpage \textbf{D4}, finalement retenu, sont notés dès maintenant :
+\begin{itemize}
+    \item \textbf{\SA{} :} mono-détenus sans engagement ;
+    \item \textbf{\SB{} :} mono-détenus avec engagement ;
+    \item \textbf{\SM{} :} multi-détenus.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Découpages candidats : volumes et taux de défaut par segment}
+\label{tab:volumes}
+\small
+\begin{tabular}{llrrr}
+\toprule
+\textbf{Découpage} & \textbf{Segment} & \textbf{Dossiers} & \textbf{Défauts} & \textbf{Taux} \\
+\midrule
+\multirow{2}{*}{D1 engagement} & sans engagement & 94\,201 & 515 & 0,55\,\% \\
+ & avec engagement & 169\,489 & 1\,779 & 1,05\,\% \\
+\midrule
+\multirow{3}{*}{D2 type de crédit} & sans engagement & 94\,201 & 515 & 0,55\,\% \\
+ & facilités seules & 104\,788 & 1\,153 & 1,10\,\% \\
+ & crédit amortissable & 64\,701 & 626 & 0,97\,\% \\
+\midrule
+\multirow{3}{*}{D3 ancienneté des engagés} & sans engagement & 94\,201 & 515 & 0,55\,\% \\
+ & engagés, ancienneté $\leq$ 5 ans & 23\,681 & 589 & 2,49\,\% \\
+ & engagés, ancienneté $>$ 5 ans & 145\,808 & 1\,190 & 0,82\,\% \\
+\midrule
+\multirow{3}{*}{\textbf{D4 mono / multi et engagement}} & \textbf{\SA{} : mono, sans engagement} & \textbf{78\,118} & \textbf{449} & \textbf{0,57\,\%} \\
+ & \textbf{\SB{} : mono, avec engagement} & \textbf{126\,625} & \textbf{1\,561} & \textbf{1,23\,\%} \\
+ & \textbf{\SM{} : multi-détenus} & \textbf{58\,947} & \textbf{284} & \textbf{0,48\,\%} \\
+\midrule
+\multirow{4}{*}{D5 mono / multi et type de crédit} & \SA{} : mono, sans engagement & 78\,118 & 449 & 0,57\,\% \\
+ & mono, facilités seules & 86\,014 & 1\,062 & 1,23\,\% \\
+ & mono, crédit amortissable & 40\,611 & 499 & 1,23\,\% \\
+ & \SM{} : multi-détenus & 58\,947 & 284 & 0,48\,\% \\
+\midrule
+\multirow{3}{*}{D6 mono / multi et ancienneté} & mono, ancienneté $\leq$ 4 ans & 27\,012 & 621 & 2,30\,\% \\
+ & mono, ancienneté $>$ 4 ans & 177\,731 & 1\,389 & 0,78\,\% \\
+ & \SM{} : multi-détenus & 58\,947 & 284 & 0,48\,\% \\
+\midrule
+\multirow{3}{*}{D7 mono / multi et crédit amortissable} & mono, crédit amortissable & 40\,611 & 499 & 1,23\,\% \\
+ & mono, sans crédit amortissable & 164\,132 & 1\,511 & 0,92\,\% \\
+ & \SM{} : multi-détenus & 58\,947 & 284 & 0,48\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Pour chaque découpage, nous appliquons le test du cours. Un \textbf{modèle poolé} estime une régression logistique sur toute la population, avec les mêmes coefficients pour tous les segments (seule la constante varie). Un \textbf{modèle avec interactions} donne à chaque variable un coefficient propre à chaque segment, ce qui revient à estimer un modèle par segment. Les deux modèles portent sur 43 variables (IV d'au moins 0,1 sur la population, non redondantes, CSP et âge exclus) et sont comparés par le test du rapport de vraisemblance (LR), par l'AIC et par le BIC, qui pénalise davantage chaque coefficient ajouté (environ 12,5 points contre 2 pour l'AIC). Le découpage \textbf{D0} désigne l'absence de segmentation, c'est-à-dire un modèle unique.
+
+\begin{table}[H]
+\centering
+\caption{Comparaison des découpages : modèle avec interactions (un jeu de coefficients par segment)}
+\label{tab:decoupages}
+\small
+\begin{tabular}{clcrrr}
+\toprule
+\textbf{Rang} & \textbf{Découpage} & \textbf{Seg.} & \textbf{LR (ddl)} & \textbf{Écart d'AIC} & \textbf{Écart de BIC} \\
+\midrule
+1 & D2 type de crédit & 3 & 517 (81) & \textbf{0} & $+447$ \\
+2 & D5 mono / multi et type de crédit & 4 & 575 (124) & $+45$ & $+953$ \\
+3 & D1 engagement & 2 & 274 (38) & $+227$ & $+213$ \\
+4 & D3 ancienneté des engagés & 3 & 354 (81) & $+234$ & $+682$ \\
+5 & \textbf{D4 mono / multi et engagement (retenu)} & 3 & 353 (81) & $+236$ & $+683$ \\
+6 & D7 mono / multi et crédit amortissable & 3 & 265 (86) & $+282$ & $+782$ \\
+7 & D0 aucune segmentation (modèle unique) & 1 & --- & $+423$ & \textbf{0} \\
+8 & D6 mono / multi et ancienneté & 3 & 162 (86) & $+436$ & $+936$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{comparaison_decoupages.png}
+\caption{Écarts d'AIC et de BIC de chaque découpage au meilleur ; en bleu le découpage retenu (D4), en orange l'alternative (D2)}
+\label{fig:comparaison_decoupages}
+\end{figure}
+
+Les résultats se lisent ainsi (tableau~\ref{tab:decoupages}, figure~\ref{fig:comparaison_decoupages}) :
+\begin{itemize}
+    \item \textbf{Le test LR est significatif pour tous les découpages} ($p < 10^{-5}$) : avec plus de 260\,000 dossiers, les coefficients diffèrent toujours un peu d'un segment à l'autre. L'AIC et le BIC départagent.
+    \item \textbf{Selon l'AIC, le type de crédit (D2) est le meilleur découpage}, nettement devant le modèle unique (423 points). Ajouter la séparation mono / multi-détenus au type de crédit (D5) dégrade l'AIC de 45 points pour 43 coefficients de plus. Les découpages sur l'ancienneté sont nettement moins bons : l'ancienneté modifie le niveau de risque plus que les risk drivers.
+    \item \textbf{Selon le BIC, aucune segmentation ne bat le modèle unique} : segmenter en trois ajoute environ 80 coefficients, que le gain d'ajustement ne compense pas. Ce verdict dépend surtout du nombre de variables du test : avec 13 variables, le type de crédit battait le modèle unique au BIC. Le classement des segmentations entre elles reste en revanche le même quelle que soit la façon de choisir les variables.
+\end{itemize}
+
+Le test par paire de segments précise ces résultats (tableau~\ref{tab:paires}). Dans D4, \SA{} et \SB{} sont les plus nettement séparés ; \SM{} se distingue de \SB, mais pas de \SA, que l'AIC préfère ne pas séparer.
+
+\begin{table}[H]
+\centering
+\caption{Test du modèle poolé contre le modèle avec interactions, par paire de segments}
+\label{tab:paires}
+\small
+\begin{tabular}{llrrc}
+\toprule
+\textbf{Découpage} & \textbf{Paire} & \textbf{LR (ddl)} & \textbf{$p$} & \textbf{L'AIC préfère} \\
+\midrule
+\multirow{3}{*}{D2} & sans engagement / facilités seules & 326 (38) & $2 \cdot 10^{-47}$ & séparer \\
+ & facilités seules / crédit amortissable & 179 (43) & $2 \cdot 10^{-18}$ & séparer \\
+ & sans engagement / crédit amortissable & 142 (38) & $7 \cdot 10^{-14}$ & séparer \\
+\midrule
+\multirow{3}{*}{D4} & \SA{} / \SB{} & 256 (38) & $4 \cdot 10^{-34}$ & séparer \\
+ & \SB{} / \SM{} & 118 (43) & $7 \cdot 10^{-9}$ & séparer \\
+ & \SA{} / \SM{} & 69 (38) & 0,0015 & ne pas séparer \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Tester les candidats (2) : stabilité dans le temps}
+
+Le dernier critère porte sur la stabilité des écarts de risque entre segments, mois par mois. Nous le contrôlons sur les deux découpages les mieux placés : D2, meilleur selon l'AIC, et D4, recommandé pour des raisons métier (figure~\ref{fig:stabilite}). Dans D4, \SB{} reste nettement au-dessus des deux autres segments tous les mois, mais \SA{} et \SM{} ont des niveaux proches et se croisent en mars (0,44\,\% contre 0,46\,\%) ; la hausse d'avril vient de \SA{} (0,82\,\%). Dans D2, le segment sans engagement est toujours le moins risqué, mais les facilités seules et le crédit amortissable se rejoignent en février (1,05\,\% chacun). Aucun des deux découpages ne satisfait parfaitement ce critère. Conformément au cours, la segmentation se justifie d'abord par des risk drivers différents et non par des niveaux de risque différents.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.49\textwidth}
+\includegraphics[width=\textwidth]{stabilite_retenue.png}
+\caption{Mono / multi et engagement (D4)}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.49\textwidth}
+\includegraphics[width=\textwidth]{stabilite_alternative.png}
+\caption{Type de crédit (D2)}
+\end{subfigure}
+\caption{Taux de défaut mensuel par segment, de janvier à avril 2021}
+\label{fig:stabilite}
+\end{figure}
+
+\subsubsection{Décision}
+
+La segmentation retenue est \textbf{D4} (tableau~\ref{tab:segments}). Elle repose sur trois arguments :
+\begin{itemize}
+    \item \textbf{Métier et qualité de l'information :} les multi-détenus ne sont décrits que par des agrégats du foyer (médianes, minimum et maximum, listes de codes), les mono-détenus par des variables individuelles. Un modèle propre à \SM{} exploite directement l'information du foyer, sans l'aligner sur celle des individus. Chez les mono-détenus, l'engagement sépare deux relations bancaires différentes : aucune variable de crédit n'existe dans \SA.
+    \item \textbf{Test du cours :} D4 fait mieux que le modèle unique selon l'AIC (écart de 236 contre 423), et la paire \SA{} / \SB{} est la plus nettement séparée de toutes ($LR = 256$ pour 38 ddl).
+    \item \textbf{Volume :} chaque segment compte au moins 284 défauts ; \SM, le plus petit, appelle un modèle parcimonieux.
+\end{itemize}
+Le type de crédit (D2) reste l'\textbf{alternative} statistiquement la mieux classée : meilleur AIC (236 points devant D4), et seul découpage retrouvé sans la cible par l'AFDM et le k-means. Le choix de D4 privilégie l'homogénéité de l'information disponible dans chaque segment à ce gain d'ajustement.
+
+\begin{table}[H]
+\centering
+\caption{Segments retenus sur le périmètre de développement}
+\label{tab:segments}
+\small
+\begin{tabular}{llrrrrrrr}
+\toprule
+ & & & & & \multicolumn{4}{c}{\textbf{Taux de défaut mensuel}} \\
+\cmidrule(lr){6-9}
+\textbf{Segment} & \textbf{Définition} & \textbf{Dossiers} & \textbf{Défauts} & \textbf{Taux} & \textbf{janv.} & \textbf{févr.} & \textbf{mars} & \textbf{avr.} \\
+\midrule
+\SA & 1 titulaire, sans engagement & 78\,118 & 449 & 0,57\,\% & 0,55\,\% & 0,48\,\% & 0,44\,\% & 0,82\,\% \\
+\SB & 1 titulaire, avec engagement & 126\,625 & 1\,561 & 1,23\,\% & 1,19\,\% & 1,25\,\% & 1,26\,\% & 1,23\,\% \\
+\SM & plusieurs titulaires & 58\,947 & 284 & 0,48\,\% & 0,48\,\% & 0,44\,\% & 0,46\,\% & 0,55\,\% \\
+\midrule
+\textbf{Total} & & \textbf{263\,690} & \textbf{2\,294} & \textbf{0,87\,\%} & & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Trois points de vigilance accompagnent cette décision :
+\begin{itemize}
+    \item \textbf{\SA{} et \SM{} sont proches :} leurs risk drivers ne se distinguent pas selon l'AIC, et leurs niveaux de risque se croisent en mars. La séparation repose ici sur l'argument métier et sur la nature de l'information, non sur le niveau de risque.
+    \item \textbf{Le taux de \SA{} monte en avril (0,82\,\%) :} c'est lui qui porte la hausse globale d'avril. La stabilité des découpages et des classes est donc contrôlée chaque mois dans ce segment.
+    \item \textbf{Le gain de la segmentation n'est pas établi par le BIC :} les critères calculés sur l'apprentissage ne permettent pas de trancher entre segmentation et modèle unique. Nous construisons donc en parallèle un \textbf{modèle unique} (\SU), avec la méthode commune et sur les mêmes dossiers d'apprentissage et de test que les modèles par segment. Il figure comme \textbf{référence} dans les tableaux de synthèse de chaque section ; le bilan de la comparaison est dressé avec les performances (section~\ref{sec:modele_unique}).
+\end{itemize}
+
+Le \textbf{nombre « optimal » de segments} résulte d'un arbitrage entre biais et variance : chaque segment supplémentaire permet des risk drivers plus spécifiques, mais divise les défauts disponibles et multiplie les coefficients à estimer. Selon l'AIC, l'optimum est atteint à trois segments (passer à quatre avec D5 dégrade le critère) ; selon le BIC, plus sévère, c'est le modèle unique. Le volume impose une borne supplémentaire : avec 2\,294 défauts, un quatrième segment descendrait sous les 300 défauts. Les trois segments retenus se situent donc à la limite haute de ce que les données permettent.
+
+\subsection{Découpage des échantillons}\label{sec:echantillons}
+
+Dans chaque segment, les clients sont répartis entre un échantillon d'\textbf{apprentissage} (70\,\%) et un échantillon de \textbf{test} (30\,\%), tirés par client et stratifiés sur le défaut et le mois d'observation : les taux de défaut des deux échantillons sont identiques, et aucun client ne figure des deux côtés. L'apprentissage est lui-même découpé en \textbf{80\,\% d'estimation et 20\,\% de validation}, de la même façon. La validation sert au modèle concurrent (arrêt de l'apprentissage du XGBoost) et au calcul de l'importance par permutation qui guide l'enrichissement de la sélection. La sélection des variables elle-même repose sur une \textbf{validation croisée à cinq plis}, tirés par client sur tout l'apprentissage : une variable n'entre que si elle améliore le Gini calculé hors pli. Le test mesure la performance hors échantillon sur la même période. Le modèle unique (\SU) utilise exactement les mêmes dossiers : son apprentissage, sa validation et son test sont la réunion de ceux des trois segments. Un client qui change de segment d'un mois à l'autre peut ainsi figurer des deux côtés ; c'est le cas de 53 clients sur 257\,873, un effet négligeable.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Échantillons d'apprentissage et de test par segment}
+\label{tab:echantillons}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Segment} & \textbf{Apprentissage : dossiers (défauts)} & \textbf{dont validation : dossiers} & \textbf{Test : dossiers (défauts)} \\
+\midrule
+\SA & 54\,693 (316) & 10\,953 & 23\,425 (133) \\
+\SB & 88\,629 (1\,091) & 17\,720 & 37\,996 (470) \\
+\SM & 41\,247 (199) & 8\,234 & 17\,700 (85) \\
+\midrule
+\textbf{Total} (= \SU) & \textbf{184\,569 (1\,606)} & \textbf{36\,907} & \textbf{79\,121 (688)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Le partage 70 / 30 privilégie la précision de la mesure hors échantillon : avec 133 défauts en \SA{} et 85 en \SM, l'intervalle de confiance à 95\,\% du Gini de test est d'environ $\pm 5$ points, contre $\pm 10$ points avec un partage 80 / 20. Le test a néanmoins servi à quelques choix intermédiaires, tous liés à la discrétisation et à la mise en classe : choix de la méthode de découpage de chaque variable, contrôle de l'ordre des classes et de l'IV lors de l'arrondi des bornes, choix de la méthode de construction des CHR. Il n'intervient ni dans la sélection des variables ni dans le choix entre les variantes du modèle. Les Gini de test sont donc légèrement optimistes.\\
+
+L'échantillon \textbf{Out-of-Time} ne remplace pas le test. Observé en décembre 2024, plus de trois ans après la période de développement, il mesure la \textbf{tenue du modèle dans le temps}, qui combine sur-apprentissage et dérive de la population. Le test, tiré sur la même période que l'apprentissage, isole le sur-apprentissage. Les règles de segmentation, les découpages, les modèles, les grilles et les CHR sont appliqués à l'OOT tels quels, sans réestimation : \textbf{aucun choix n'est fait sur l'OOT}.
+
+% =================================================================
+\newpage
+\section{Analyses descriptives, nettoyage et transformation des variables}\label{sec:desc}
+
+Cette section décrit la préparation des variables, appliquée à l'identique aux trois segments et au modèle unique (\SU), présenté comme référence. Elle procède en trois temps : une \textbf{pré-sélection} qui écarte les variables inutilisables, un \textbf{nettoyage} des valeurs impossibles, puis la \textbf{construction} de variables de synthèse. Toutes les règles sont fixées à l'avance et apprises sans la cible, sauf l'IV qui sert à repérer les variables non discriminantes.
+
+\subsection{Pré-sélection des variables}
+
+Pour chaque segment, les variables explicatives analysées (160, et 308 pour \SM, qui dispose en plus des 148 versions \texttt{\_min} et \texttt{\_max} propres aux dossiers joints) reçoivent un statut selon des règles appliquées dans l'ordre suivant :
+\begin{itemize}
+    \item \textbf{Quasi constante :} une même valeur couvre au moins 99\,\% des dossiers, sauf si l'IV dépasse 0,10 (une modalité rare mais très risquée est gardée).
+    \item \textbf{Trop de manquants :} au moins 95\,\% de valeurs manquantes.
+    \item \textbf{Forte cardinalité :} plus de 15 modalités ; la variable devrait être regroupée avant d'être jugée.
+    \item \textbf{Non discriminante :} IV inférieure à 0,02 (seuil de Siddiqi), calculée sur un découpage fin en dix tranches.
+    \item \textbf{Redondante :} corrélation de Spearman d'au moins 0,80 en valeur absolue avec une variable d'IV plus élevée, qui est seule conservée.
+\end{itemize}
+Les variables restantes sont \textbf{candidates}. Deux signalements les accompagnent : une IV supérieure à 0,5, seuil au-delà duquel Siddiqi recommande de vérifier l'absence de fuite d'information, et une modalité rare mais très risquée, à surveiller au découpage (tableau~\ref{tab:preselection} ; détail en annexe~\ref{ann:preselection}).
+
+\begin{table}[H]
+\centering
+\caption{Statut des variables à l'issue de la pré-sélection}
+\label{tab:preselection}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Statut} & \textbf{\SA} & \textbf{\SB} & \textbf{\SM} & \textbf{\SU{} (réf.)} \\
+\midrule
+Variables analysées & 160 & 160 & 308 & 160 \\
+\midrule
+Écartée : quasi constante & 76 & 59 & 91 & 54 \\
+Écartée : redondante & 27 & 21 & 102 & 26 \\
+Écartée : non discriminante & 6 & 20 & 28 & 19 \\
+Écartée : trop de manquants & 4 & 4 & 6 & 4 \\
+Écartée : forte cardinalité & 2 & 2 & 3 & 5 \\
+\midrule
+\textbf{Candidates} & \textbf{45} & \textbf{54} & \textbf{78} & \textbf{52} \\
+\quad dont IV $> 0{,}5$ (fuite à vérifier) & 8 & 20 & 25 & 14 \\
+\quad dont modalité rare à surveiller & 1 & 7 & 12 & 7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Les écarts entre segments s'expliquent par leur nature :
+\begin{itemize}
+    \item \textbf{\SA{} compte la plus forte part de variables quasi constantes (76 sur 160) :} ses clients n'ont aucun crédit, si bien que toutes les variables d'engagement (encours, échéances, crédits renouvelables) y sont nulles ou vides.
+    \item \textbf{\SB{} compte la plus forte part de candidates à IV élevée (20 sur 54) :} c'est le segment le plus risqué et celui où l'information de crédit est la plus riche ; les soldes, le hors-bilan et les arriérés y discriminent fortement (IV de 1,7 à 1,9 pour \texttt{solde\_crediteur}, \texttt{horsbilan} et \texttt{MINSOLDE\_PAR}).
+    \item \textbf{\SM{} compte le plus de variables redondantes (102) :} les versions \texttt{\_min}, \texttt{\_max} et médiane d'une même grandeur sont naturellement très corrélées. Il garde néanmoins 78 candidates, dont une partie en version \texttt{\_min} ou \texttt{\_max} : la pré-sélection conserve l'information propre au foyer quand elle discrimine mieux que la médiane.
+\end{itemize}
+
+\textbf{Contrôle de fuite.} Une IV supérieure à 0,5 est inhabituellement forte. Elle peut trahir une \textit{fuite d'information} : une variable qui contiendrait, directement ou non, l'information du défaut à venir, et qui ne serait donc pas disponible au moment de noter le client. Nous avons vérifié trois points pour ces variables (liste en annexe~\ref{ann:preselection}) :
+\begin{itemize}
+    \item \textbf{Leur nature :} ce sont toutes des informations connues à la date d'observation (soldes, hors-bilan, découvert, arriérés, défaut passé), et non des événements survenus après.
+    \item \textbf{Leur tenue hors échantillon :} une variable qui fuit perdrait sa force sur le test ou varierait d'un mois à l'autre. Or, une fois discrétisées, ces variables gardent sur le test une IV du même ordre qu'en apprentissage, et leur répartition reste stable chaque mois (PSI mensuel d'au plus 0,04, pour un seuil d'alerte de 0,10).
+    \item \textbf{Le cas de \texttt{anciennete\_jour\_sain\_M0} :} cette variable, présente dans les trois modèles par segment, compte les jours écoulés depuis que le client est redevenu sain après un incident. Pour 0,55\,\% des dossiers, la date de retour au sain tombe juste \textit{après} la date d'observation, ce qui serait une information future. Ces valeurs sont ramenées à 0 (section~\ref{sec:impossibles}) : le modèle n'utilise que ce qui était connu le jour de la notation.
+\end{itemize}
+
+\subsection{Valeurs manquantes}
+
+Les valeurs manquantes sont \textbf{conservées comme une modalité à part entière} : au découpage, elles forment leur propre classe si son effectif et son nombre de défauts le permettent, sinon elles rejoignent la classe de risque la plus proche. Une valeur manquante porte souvent une information : par exemple, une date de retour au sain absente signifie que le client n'a jamais été en défaut.\\
+
+Seules les variables manquantes pour au moins 95\,\% des dossiers sont écartées (quatre par segment, six en \SM, où ce sont les trois versions --- individuelle, \texttt{\_min} et \texttt{\_max} --- de deux variables ; détail en annexe~\ref{ann:preselection}). Il s'agit toutes de variables propres aux professionnels ou aux entreprises (forme juridique \texttt{CODETAJUR}, mouvements d'affaires \texttt{MVTAFF\_STABILITE\_2T\_vs\_12M}, interdit bancaire professionnel \texttt{CODITDBDF\_PRO}, flux professionnels \texttt{CRTOC\_TOK\_0010}), structurellement absentes pour une clientèle de particuliers. D'autres variables, très manquantes mais informatives, sont gardées : le rapport entre solde moyen et épargne (\texttt{RATIO\_SOLDE\_MOYEN\_SUR\_EPARGNE}, manquant pour 26\,\% des dossiers de \SB, faute d'épargne) ou la part de jours débiteurs non autorisés (\texttt{RATIO\_NBJDEB\_NONAUTO\_SUR\_NBJDEB}, manquante pour 70\,\% des dossiers de \SM, faute de jours débiteurs).\\
+
+Si une variable n'a aucune valeur manquante en apprentissage, une règle fixée à l'avance traite le cas où une valeur manquerait plus tard (sur l'OOT par exemple) : la valeur manquante est rattachée à la \textbf{classe la plus risquée} de la variable, par prudence.
+
+\subsection{Valeurs extrêmes et valeurs impossibles}\label{sec:impossibles}
+
+Les \textbf{valeurs extrêmes plausibles ne sont pas écrêtées} : toutes les variables numériques sont ensuite découpées en classes (section~\ref{sec:discretisation}), et une valeur extrême tombe simplement dans la classe de bord, sans effet de levier sur le modèle. Les \textbf{valeurs impossibles par définition} sont en revanche neutralisées (tableau~\ref{tab:impossibles}) :
+\begin{itemize}
+    \item \textbf{Âge supérieur à 110 ans, ancienneté supérieure à l'âge, part de l'épargne dans les avoirs hors de $[0\,;\,1]$ :} quelques dossiers, aucun défaut ; ces valeurs sont remplacées par une valeur manquante.
+    \item \textbf{Ancienneté du retour au sain négative} (\texttt{anciennete\_jour\_sain\_M0} $< 0$) : le retour au sain est daté juste \textit{après} la date d'observation. Ces dossiers sont plus de huit fois plus risqués que la moyenne (7,3\,\% de défaut) : la valeur n'est donc pas une erreur à neutraliser, mais un retour au sain tout juste acquis. Elle est ramenée à 0, ce qui place ces dossiers parmi les retours au sain les plus récents.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Valeurs impossibles : dossiers concernés (défauts)}
+\label{tab:impossibles}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Contrôle} & \textbf{\SA} & \textbf{\SB} & \textbf{\SM} & \textbf{\SU{} (réf.)} \\
+\midrule
+Âge $> 110$ ans & 3 (0) & 2 (0) & 0 & 5 (0) \\
+Ancienneté $>$ âge & 0 & 0 & 0 & 0 \\
+Part de l'épargne hors $[0\,;\,1]$ & 1 (0) & 3 (0) & 0 & 4 (0) \\
+Ancienneté du retour au sain $< 0$ & 756 (64) & 432 (29) & 263 (13) & 1\,451 (106) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Construction de variables}
+
+La base fournit l'historique des clients sous forme de nombreuses fenêtres temporelles, très corrélées entre elles et individuellement peu remplies. Nous les remplaçons par des \textbf{synthèses}, construites de la même façon pour tous les segments et recalculées à l'identique sur l'OOT :
+\begin{itemize}
+    \item \textbf{Défaut passé sur trois ans} (\texttt{Dfo\_max\_Mm4\_Mm36}) : maximum des six indicateurs de défaut entre 4 et 36 mois avant la date d'observation. Le défaut très récent (1 à 3 mois) et le défaut ancien (37 à 48 mois) restent des variables distinctes.
+    \item \textbf{Historique d'arriérés} : les huit fenêtres de jours d'arriérés sont résumées en quatre variables, le nombre de fenêtres avec un arriéré (\texttt{NB\_FENETRES\_ARR}), le maximum sur les douze derniers mois (\texttt{NBJ\_ARR\_MAX\_12M}), le maximum de 13 à 48 mois (\texttt{NBJ\_ARR\_MAX\_13\_48M}) et la tendance (\texttt{ARR\_TENDANCE} : aucun arriéré, arriérés anciens seulement, récents seulement ou récurrents).
+    \item \textbf{Utilisation du découvert} (\texttt{TX\_UTIL\_DAV}) : solde débiteur rapporté au découvert autorisé. Un débit sans aucune autorisation reçoit une valeur extrême conventionnelle, placée dans la classe la plus risquée.
+\end{itemize}
+Toutes ces variables sont construites à partir d'informations connues à la date d'observation : elles ne peuvent pas contenir d'information future, ce qui écarte un soupçon de fuite malgré l'IV élevée de certaines d'entre elles. Pour le modèle unique, la variable de segmentation est ajoutée aux candidates, conformément au test du cours. Après l'exclusion de l'âge (section suivante) et ces regroupements, le nombre de variables candidates passe de 45 à 37 en \SA, de 54 à 45 en \SB, de 78 à 69 en \SM{} et de 52 à 44 pour \SU.
+
+\subsection{Variables interdites, âge et CSP}
+
+Le scoring de crédit est un système \textbf{à haut risque} au sens de l'AI Act : chaque variable retenue doit pouvoir être justifiée, et l'usage de caractéristiques personnelles sensibles doit être nécessaire et proportionné. Deux variables de ce type sont \textbf{exclues a priori}, pour tous les segments et pour le modèle unique, modèles concurrents compris :
+\begin{itemize}
+    \item \textbf{L'âge} (\texttt{AGE\_PP\_EN\_MOIS} et, en \SM, ses versions \texttt{\_min} et \texttt{\_max}) n'est pas une donnée sensible au sens du RGPD, mais c'est un critère de discrimination prohibé lorsqu'il n'est pas justifié. Lors d'une première exécution, nous l'avions laissé parmi les candidates pour mesurer ce qu'il apporte : il franchissait la pré-sélection et la discrétisation (IV de test de 0,13 à 0,41 selon le segment), mais \textbf{aucune grille ne le retenait}, ni par segment ni pour le modèle unique. Une fois connus les soldes, le découvert, les arriérés et le défaut passé, l'âge n'apporte donc pas d'information supplémentaire : l'exclure ne coûte rien en pouvoir discriminant. L'exclusion a priori rend en outre la comparaison avec les modèles concurrents cohérente, puisque ceux-ci utilisent toutes les variables candidates.
+    \item \textbf{La CSP} (\texttt{CODACVPRO\_modif}) est discriminante avant tout regroupement (IV de 0,39 en \SA{} et de 0,30 en \SB), mais elle cumule quatre handicaps. Elle compte 59 modalités, dont plusieurs sans défaut, qu'il faudrait regrouper à la main. Elle n'a pas de version agrégée pour les dossiers joints : elle est inutilisable en \SM{} et dans le modèle unique. Elle est sensible au regard de l'AI Act. Enfin, testée dans une première version du modèle \SA, elle s'est révélée la variable la plus instable dans le temps : indice de stabilité de 0,76 entre le développement et l'OOT, et 10,4\,\% de valeurs manquantes en OOT contre aucune en développement. La liste des CSP du foyer (\texttt{LISTE\_CODACVPRO\_modif}), dont l'IV de 9,5 en \SM{} n'est qu'un artefact du nombre de modalités, est exclue pour les mêmes raisons.
+\end{itemize}
+Les grilles proposées ne reposent ainsi ni sur l'âge ni sur la CSP.
+
+% =================================================================
+\section{Sélection des variables, discrétisation et regroupement}\label{sec:discretisation}
+
+Toutes les variables candidates sont \textbf{discrétisées} avant la modélisation : chaque variable numérique est découpée en quelques classes, chaque variable qualitative voit ses modalités regroupées. La discrétisation rend la relation au défaut \textbf{monotone et lisible}, capte les effets non linéaires sans hypothèse de forme, neutralise les valeurs extrêmes et donne à la manquante sa propre classe. Elle prépare enfin la grille de score, où chaque classe reçoit un nombre de points. Comme la préparation des variables, elle suit la \textbf{même méthode} pour les trois segments et pour le modèle unique ; seuls les seuils d'effectif s'adaptent au volume de défauts de chaque segment.
+
+\subsection{Du découpage fin au découpage final}
+
+Le cours recommande de partir d'un \textbf{découpage fin}, puis de fusionner des classes voisines jusqu'à respecter des règles de robustesse. Le découpage fin conditionne le résultat : les fusions peuvent réunir deux classes, mais jamais déplacer une borne. Plutôt que d'imposer une seule méthode, nous en construisons trois pour chaque variable numérique comptant plus de dix valeurs distinctes, puis nous retenons, variable par variable, celle qui donne le meilleur découpage final.
+\begin{itemize}
+    \item \textbf{Quantiles :} la variable est coupée en vingt classes de même effectif, sans regarder la cible. C'est la méthode de base du cours : simple, reproductible et insensible aux valeurs extrêmes. Elle ignore en revanche où le risque change : une coupure utile peut tomber au milieu d'une classe, et une zone où le risque varie beaucoup sur peu de dossiers n'obtient qu'une seule classe. Quand une même valeur concentre beaucoup de dossiers (un solde nul, par exemple), plusieurs quantiles se confondent et la variable compte moins de vingt classes.
+    \item \textbf{Arbre de décision univarié :} un arbre de classification (CART) explique le défaut par la seule variable. Il place ses coupures là où la séparation entre défauts et sains est la plus nette, dans la limite de vingt feuilles qui contiennent chacune au moins la moitié de la part minimale d'une classe finale (2,5\,\% des dossiers, 4\,\% en \SM). Ses bornes suivent donc le risque plutôt que l'effectif. En contrepartie, l'arbre procède pas à pas : la première coupure choisie conditionne les suivantes, et rien n'impose que le risque varie dans un seul sens, si bien que les fusions doivent parfois corriger des inversions.
+    \item \textbf{XGBoost univarié :} cinquante arbres à une seule coupure sont ajoutés successivement, chacun corrigeant l'erreur des précédents. Leur somme donne un risque prédit en escalier, et les bornes sont les points où ce risque change de palier. Le modèle est \textbf{contraint à être monotone}, dans le sens de la corrélation de Spearman entre la variable et le défaut, et chaque palier doit réunir assez de défauts. Nous l'avons ajouté aux deux méthodes du cours pour deux raisons. D'abord, la contrainte de monotonie donne d'emblée un découpage conforme à la règle du cours, là où les quantiles et l'arbre comptent sur les fusions pour éliminer les inversions. Ensuite, en cumulant de nombreuses petites coupures, le boosting place des bornes rapprochées là où le risque varie vite, et n'en place aucune là où il est plat. Sa limite est d'être moins transparent : ses bornes dépendent de réglages (nombre d'arbres, pas d'apprentissage) plutôt que d'une règle qui s'énonce en une phrase.
+    \item \textbf{Modalités brutes :} les variables qualitatives et les variables numériques à au plus dix valeurs (indicateurs, petits compteurs) partent d'une classe par modalité. Les modalités qualitatives, qui n'ont pas d'ordre naturel, sont d'abord triées par taux de défaut.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Les quatre découpages fins}
+\label{tab:decoupages_fins}
+\begin{tabularx}{\textwidth}{lXXX}
+\toprule
+\textbf{Méthode} & \textbf{Bornes placées selon} & \textbf{Atout} & \textbf{Limite} \\
+\midrule
+Quantiles & l'effectif & simple, n'utilise pas la cible & ignore où le risque change \\
+Arbre univarié & la séparation entre défauts et sains & bornes là où le risque change & choix pas à pas, inversions possibles \\
+XGBoost univarié & les paliers d'un risque prédit monotone & monotone dès le départ, fin là où le risque varie & bornes moins faciles à justifier \\
+Modalités brutes & les valeurs observées & aucune information perdue au départ & réservé aux variables à peu de valeurs \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Chaque découpage fin est ensuite regroupé par la \textbf{même procédure}, qui fusionne pas à pas deux classes voisines :
+\begin{enumerate}
+    \item \textbf{Effectif :} tant qu'une classe contient moins de 5\,\% des dossiers (8\,\% en \SM) ou moins de défauts que le minimum du segment (15 en \SA, 20 en \SB{} et pour \SU, 10 en \SM), la plus petite est fusionnée avec la voisine dont le taux de défaut est le plus proche. \SM, avec 199 défauts d'apprentissage, combine ainsi des classes plus larges et un seuil de défauts plus bas.
+    \item \textbf{Écart de risque et monotonie :} tant que deux classes voisines diffèrent de moins de 30\,\% en taux de défaut relatif, les deux plus proches sont fusionnées. L'écart est mesuré sur toute la période et sur chaque mois, et c'est le plus faible qui compte : l'écart de 30\,\% doit tenir \textbf{chaque mois} de janvier à avril. Une inversion du sens du risque compte comme un écart négatif ; elle est donc fusionnée en priorité, ce qui rend le risque monotone. Aucune variable n'a été exemptée de cette règle.
+    \item \textbf{Stabilité en volume :} le découpage final n'est valide que si la répartition des dossiers entre classes varie peu d'un mois à l'autre (PSI mensuel inférieur à 0,10).
+\end{enumerate}
+La valeur manquante forme sa propre classe si elle respecte les seuils d'effectif ; sinon, elle rejoint la classe dont le taux de défaut est le plus proche.
+
+Deux assouplissements ciblés préservent l'information des événements rares mais très risqués :
+\begin{itemize}
+    \item \textbf{Modalités rares :} pour le défaut passé, les arriérés, l'interdit bancaire et la cause du retour au sain, une classe peut ne contenir que 0,5\,\% des dossiers. Un défaut récent ne concerne que quelques centaines de clients, mais un sur quatre fait de nouveau défaut dans l'année (section~\ref{sec:perimetre}) : le fondre dans une classe plus large effacerait ce signal. Les autres règles (défauts minimaux, écart de 30\,\% chaque mois, PSI) restent inchangées.
+    \item \textbf{Queue de distribution en \SA :} le segment le moins risqué peut avoir une classe extrême de 1\,\% pour \texttt{MINSOLDE\_PAR} et \texttt{CRTAD\_AG\_NBJDE\_BA}, sous les mêmes garde-fous.
+\end{itemize}
+
+\subsection{Choix de la méthode de découpage}
+
+Pour chaque variable numérique, la méthode retenue est choisie parmi les découpages qui respectent toutes les règles et dont l'\textbf{ordre des classes se retrouve sur le test}. Parmi eux, nous gardons le plus \textbf{parcimonieux} (le moins de classes) dont l'IV de test est à moins de 5\,\% de la meilleure. Ce critère privilégie la robustesse à l'IV maximale : sur 148 variables numériques comparées, la méthode retenue est aussi celle de meilleure IV de test dans 133 cas, et la parcimonie départage les 15 autres. Aucune méthode ne domine (tableau~\ref{tab:methodes}) : les quantiles l'emportent en \SA{} et en \SM, l'arbre en \SB, où les défauts plus nombreux permettent des coupures plus fines.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Méthode de découpage des variables retenues}
+\label{tab:methodes}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Méthode} & \textbf{\SA} & \textbf{\SB} & \textbf{\SM} & \textbf{\SU{} (réf.)} \\
+\midrule
+Quantiles & 10 & 9 & 16 & 13 \\
+Arbre de décision & 3 & 14 & 10 & 5 \\
+XGBoost univarié & 4 & 8 & 8 & 8 \\
+Modalités brutes & 5 & 5 & 3 & 8 \\
+\midrule
+\textbf{Variables retenues} & \textbf{22} & \textbf{36} & \textbf{37} & \textbf{34} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Le tableau~\ref{tab:woe_exemple} illustre le résultat sur le taux d'utilisation du découvert en \SB{} (\texttt{TX\_UTIL\_DAV}). L'arbre a été retenu : il donne quatre classes, contre cinq pour les quantiles et le XGBoost, pour une IV équivalente (1,81 contre 1,79). Le taux de défaut est multiplié par trois environ d'une classe à la suivante, de 0,20\,\% à 5,9\,\%, et l'ordre se retrouve sur le test. Le WOE, positif pour les classes moins risquées que la moyenne, décroît régulièrement.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Discrétisation de \texttt{TX\_UTIL\_DAV} en \SB{} (arbre, bornes arrondies)}
+\label{tab:woe_exemple}
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{4}{c}{\textbf{Apprentissage}} & \multicolumn{2}{c}{\textbf{Test}} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-7}
+\textbf{Classe} & \textbf{Dossiers} & \textbf{Part} & \textbf{Taux de défaut} & \textbf{WOE} & \textbf{Taux de défaut} & \textbf{WOE} \\
+\midrule
+$]-\infty\,;\,1]$ & 54\,330 & 61,3\,\% & 0,20\,\% & 1,85 & 0,22\,\% & 1,72 \\
+$]1\,;\,3{,}7]$ & 6\,373 & 7,2\,\% & 0,63\,\% & 0,67 & 0,59\,\% & 0,72 \\
+$]3{,}7\,;\,19]$ & 16\,984 & 19,2\,\% & 1,75\,\% & $-0{,}36$ & 1,60\,\% & $-0{,}26$ \\
+$]19\,;\,+\infty[$ & 10\,942 & 12,3\,\% & 5,92\,\% & $-1{,}62$ & 6,09\,\% & $-1{,}65$ \\
+\midrule
+\textbf{IV} & & & & \textbf{1,81} & & \textbf{1,73} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Arrondi des bornes}
+
+Pour rendre la grille lisible par un opérationnel, chaque borne numérique est arrondie à \textbf{deux chiffres significatifs} (par exemple 29,4 devient 29). L'arrondi n'est accepté que s'il ne dégrade rien : stabilité mensuelle en risque et en volume maintenue, ordre des classes conservé sur le test et au moins 95\,\% de l'IV de test initiale. Il est accepté pour 13 variables sur 14 en \SA, 26 sur 30 en \SB, 28 sur 32 en \SM{} et 17 sur 20 pour \SU ; les autres gardent leurs bornes d'origine.
+
+\subsection{Redondances et sélection des variables à modéliser}
+
+Deux variables découpées peuvent porter la même information sans être corrélées au sens de Spearman, par exemple deux ratios construits sur le même dénominateur. Le contrôle est donc refait \textbf{après} la discrétisation, par le V de Cramér entre classes. Les variables valides (au moins deux classes, stables chaque mois, ordre conservé sur le test) sont parcourues par IV d'apprentissage décroissante. Une variable est écartée si son V de Cramér dépasse 0,70 avec une variable déjà retenue. Cette sélection ne s'appuie que sur l'apprentissage. Le tableau~\ref{tab:selection_binning} en donne le bilan ; la liste des variables retenues, avec leur méthode, leurs classes, leur IV et leur PSI, figure en annexe~\ref{ann:discretisation}.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Bilan de la discrétisation et de la sélection}
+\label{tab:selection_binning}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Statut} & \textbf{\SA} & \textbf{\SB} & \textbf{\SM} & \textbf{\SU{} (réf.)} \\
+\midrule
+Variables discrétisées & 37 & 45 & 69 & 44 \\
+\midrule
+\quad Écartée : une seule classe & 8 & 2 & 19 & 2 \\
+\quad Écartée : instable dans le temps & 1 & 0 & 0 & 0 \\
+\quad Écartée : ordre non conservé sur le test & 0 & 0 & 2 & 0 \\
+\quad Écartée : redondante & 6 & 7 & 11 & 8 \\
+\midrule
+\textbf{Retenues pour la modélisation} & \textbf{22} & \textbf{36} & \textbf{37} & \textbf{34} \\
+\quad dont IV d'apprentissage $> 0{,}5$ & 5 & 19 & 20 & 15 \\
+\quad nombre moyen de classes & 2,6 & 3,1 & 2,7 & 3,0 \\
+\quad IV d'apprentissage médiane & 0,28 & 0,55 & 0,58 & 0,37 \\
+\quad PSI mensuel maximal & 0,008 & 0,010 & 0,039 & 0,011 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Les variables retenues ont deux à cinq classes, trois en moyenne : le regroupement est sévère, mais c'est le prix de la stabilité mensuelle exigée par le cours. Toutes sont stables, avec un PSI mensuel au plus de 0,039, loin du seuil de 0,10. Aucune n'a été écartée comme non discriminante : la pré-sélection avait déjà retiré les variables d'IV inférieure à 0,02.
+
+\subsection{Lecture par segment}
+
+\begin{itemize}
+    \item \textbf{\SA{} (22 variables retenues) :} c'est le segment où l'information est la plus pauvre, avec l'IV médiane la plus faible (0,28). Huit variables n'ont formé qu'une classe : ce sont des événements ou des produits trop rares chez des clients sans crédit (notamment le défaut très récent ou ancien, l'axe de clientèle et le nombre de comptes). La tendance des arriérés (\texttt{ARR\_TENDANCE}) est écartée malgré une IV de test de 0,63 : l'écart de risque entre deux de ses classes tombe à 29,7\,\% sur un mois, juste sous le seuil de 30\,\%. Trois ratios construits sur l'épargne et les avoirs sont redondants avec l'encours (\texttt{ENCOURS\_PAR}), qui est conservé.
+    \item \textbf{\SB{} (36 variables retenues) :} c'est le segment le plus riche, où presque toutes les variables passent (36 sur 45) et dont la moitié dépasse 0,5 d'IV. L'arbre y est la méthode la plus souvent retenue : avec 1\,091 défauts en apprentissage, il peut placer des coupures fines tout en respectant les seuils d'effectif.
+    \item \textbf{\SM{} (37 variables retenues) :} dix-neuf variables n'ont formé qu'une classe. Avec 199 défauts en apprentissage, les événements rares (notamment l'interdit bancaire dans ses trois versions et le défaut très récent ou ancien) ne réunissent pas assez de défauts pour former une classe. Deux variables sont écartées parce que l'ordre de leurs classes s'inverse sur le test, dont le hors-bilan (\texttt{horsbilan}, IV d'apprentissage de 0,53) : avec 85 défauts de test, le signal n'est pas assez sûr pour être gardé. Les redondances opposent surtout les versions médiane, \texttt{\_min} et \texttt{\_max} d'une même grandeur. Au final, 23 des 37 variables retenues sont des versions \texttt{\_min} ou \texttt{\_max} : l'information propre au foyer, qui justifiait un modèle dédié aux multi-détenus, est bien exploitée. Le PSI mensuel le plus élevé de tous les modèles (0,039, sur \texttt{RATIO\_ECR\_max}) reste très en dessous du seuil.
+    \item \textbf{\SU{} (34 variables retenues, référence) :} la variable de segmentation est découpée en deux classes (IV de 0,17) et retenue. Le modèle unique peut donc, s'il en a besoin, distinguer les segments par une simple différence de niveau ; la sélection du modèle dira si cela suffit (section~\ref{sec:modele_unique}).
+\end{itemize}
+
+Les variables construites en section~\ref{sec:desc} tiennent leur rôle (tableau~\ref{tab:ann_construites}, en annexe) : le défaut passé sur trois ans, les deux maxima d'arriérés et le taux d'utilisation du découvert sont retenus dans les quatre modèles ; la tendance des arriérés l'est partout sauf en \SA, où elle est instable ; le nombre de fenêtres d'arriérés n'est retenu qu'en \SA, et ailleurs redondant avec la tendance.
+
+% =================================================================
+\section{Estimation du modèle}\label{sec:modele}
+
+Chaque modèle est une \textbf{régression logistique} sur les variables discrétisées en section~\ref{sec:discretisation}. Chaque variable entre par des \textbf{indicatrices} de ses classes ; la classe la moins risquée sert de \textbf{référence}, si bien que tous les coefficients attendus sont positifs et croissent avec le risque. La sélection suit la même méthode pour les trois segments et pour le modèle unique ; elle ne s'appuie que sur l'apprentissage, le test restant réservé à la mesure de la performance.
+
+\subsection{Méthode de sélection}
+
+Le modèle est construit en cinq étapes, fixées à l'avance (tableau~\ref{tab:param_selection}) :
+\begin{enumerate}
+    \item \textbf{Stepwise par ordre de liaison :} les variables sont proposées par IV d'apprentissage décroissante. Une variable entre si toutes ses modalités sont significatives au seuil de 5\,\%, si ses coefficients restent monotones et si elle fait gagner au moins 0,2 point de Gini en \textbf{validation croisée}. Un second passage réexamine les variables écartées une fois le modèle constitué.
+    \item \textbf{Regroupement des modalités :} une modalité non significative, ou dont le coefficient rompt la monotonie, est fusionnée avec sa voisine. Les $p$-values sont calculées avec des erreurs standard groupées par client.
+    \item \textbf{Enrichissement guidé :} les variables restées hors du modèle sont proposées dans l'ordre de leur importance dans le modèle concurrent (XGBoost, importance par permutation mesurée sur la validation). Une variable entre si elle respecte les mêmes conditions et fait gagner au moins 0,1 point de Gini en validation croisée. Le résultat forme la variante \textbf{L3}.
+    \item \textbf{Découpage fin :} les quatre variables les plus importantes pour le XGBoost sont redécoupées plus finement (classes d'au moins 3\,\% des dossiers au lieu de 5 à 8\,\%), toutes les autres règles de la discrétisation restant inchangées ; l'enrichissement et le regroupement sont refaits. Le résultat forme la variante \textbf{L4}.
+    \item \textbf{Choix de la variante :} L4 n'est retenue que si elle gagne au moins 0,2 point de Gini en validation croisée sur L3 ; à défaut, la variante plus simple est conservée.
+\end{enumerate}
+Les cinq plis de la validation croisée sont tirés une seule fois, par client, sur tout l'apprentissage : chaque candidat est estimé sur quatre plis et prédit le cinquième, et le Gini est calculé sur l'ensemble des prédictions hors pli. La significativité et la monotonie sont lues sur le modèle estimé sur tout l'apprentissage. Le modèle final est réestimé sur tout l'apprentissage, avec des erreurs standard groupées par client.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Paramètres de la sélection des variables}
+\label{tab:param_selection}
+\begin{tabularx}{\textwidth}{lcX}
+\toprule
+\textbf{Paramètre} & \textbf{Valeur} & \textbf{Rôle} \\
+\midrule
+Seuil de significativité & 5\,\% & chaque modalité, erreurs standard groupées par client \\
+Validation croisée & 5 plis par client & juge le gain de Gini de chaque candidat, sans utiliser le test \\
+Gain minimal, ordre de liaison & 0,2 point & entrée d'une variable au socle \\
+Gain minimal, enrichissement guidé & 0,1 point & entrée d'une variable proposée par le XGBoost \\
+Découpage fin (L4) & 3\,\% par classe & 0,5\,\% conservé pour les variables rares \\
+Gain minimal pour retenir L4 & 0,2 point & sinon, la variante plus simple L3 est gardée \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Cette méthode a été fixée après une phase de recherche (notebook 3a) qui a comparé, pour chaque modèle, sept variantes de régression logistique et cinq modèles d'apprentissage automatique (annexe~\ref{ann:recherche}). Trois pistes n'ont pas été retenues :
+\begin{itemize}
+    \item \textbf{Les croisements de variables} (variante L2), proposés par les interactions du XGBoost : presque toutes les paires testées ne forment aucune cellule distincte du modèle sans interaction, ou n'apportent pas de gain significatif. Les rares croisements retenus gagnent moins de 0,3 point de Gini en validation, ce qui ne justifie pas une grille moins lisible.
+    \item \textbf{Le découpage par optbinning} (L5) : il n'apporte pas de gain régulier sur L3, avec un écart de Gini de validation inférieur à 0,4 point dans les quatre modèles et de signe variable. Nous avons gardé une seule logique de découpage, celle de la discrétisation, affinée si besoin par L4.
+    \item \textbf{Le stepwise guidé depuis un modèle vide} (L6), qui ignore l'ordre de liaison : ses résultats sont instables d'un modèle à l'autre (meilleur Gini de test en \SA, moins bon en \SB, \SM{} et \SU) et il s'éloigne de la démarche du cours.
+\end{itemize}
+
+\subsection{Modèles retenus}
+
+Le tableau~\ref{tab:modeles_retenus} retrace la construction des quatre modèles. Les grilles comptent de 8 à 13 variables et de 11 à 22 coefficients. Les Gini de validation croisée et de test sont proches, à un ou deux points près, sauf en \SA{} où le test, avec seulement 133 défauts, donne un Gini nettement plus élevé ; la validation croisée, qui utilise les 316 défauts de l'apprentissage, est la mesure la plus fiable dans ce segment.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Construction et performances des modèles retenus}
+\label{tab:modeles_retenus}
+\begin{tabular}{lrrrr}
+\toprule
+ & \textbf{\SA} & \textbf{\SB} & \textbf{\SM} & \textbf{\SU{} (réf.)} \\
+\midrule
+Socle par ordre de liaison (variables) & 8 & 8 & 8 & 11 \\
+Après enrichissement guidé, variante L3 & 8 & 11 & 11 & 13 \\
+Gini en validation croisée, L3 & 0,627 & 0,842 & 0,813 & 0,808 \\
+Gini en validation croisée, L4 & 0,627 & 0,836 & 0,817 & 0,810 \\
+\textbf{Variante retenue} & \textbf{L3} & \textbf{L3} & \textbf{L4} & \textbf{L4} \\
+\midrule
+Variables du modèle & 8 & 11 & 11 & 13 \\
+Coefficients estimés (hors constante) & 11 & 20 & 14 & 22 \\
+\midrule
+Gini d'apprentissage & 0,644 & 0,844 & 0,830 & 0,814 \\
+Gini en validation croisée & 0,627 & 0,842 & 0,817 & 0,810 \\
+Gini de test & 0,735 & 0,831 & 0,840 & 0,831 \\
+\quad IC à 95\,\% (bootstrap par client) & [0,67\,;\,0,80] & [0,81\,;\,0,86] & [0,78\,;\,0,89] & [0,81\,;\,0,85] \\
+KS de test & 0,608 & 0,707 & 0,743 & 0,695 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Les quatre modèles partagent un socle de risk drivers (tableau~\ref{tab:risk_drivers}). Le solde minimum (\texttt{MINSOLDE\_PAR}), l'utilisation du découvert (\texttt{TX\_UTIL\_DAV}) et le ratio d'écritures (\texttt{RATIO\_ECR}) figurent dans les quatre grilles, en \SM{} sous leur version propre au foyer quand elle discrimine mieux. L'ancienneté du retour au sain, sa cause, l'interdit bancaire et les arriérés reviennent dans trois modèles sur quatre. Chaque segment garde aussi des variables qui lui sont propres : le solde moyen en \SA, le solde créditeur, le bilan et les arriérés anciens en \SB, les évolutions de solde du foyer en \SM. La segmentation produit donc bien des grilles différentes, sur un fond commun.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Variables retenues dans chaque grille}
+\label{tab:risk_drivers}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Variable} & \textbf{\SA} & \textbf{\SB} & \textbf{\SM} & \textbf{\SU{} (réf.)} \\
+\midrule
+\texttt{MINSOLDE\_PAR} & $\bullet$ & $\bullet$ & \texttt{\_min} & $\bullet$ \\
+\texttt{RATIO\_ECR} & $\bullet$ & $\bullet$ & \texttt{\_max} & $\bullet$ \\
+\texttt{TX\_UTIL\_DAV} & $\bullet$ & $\bullet$ & $\bullet$ & $\bullet$ \\
+\texttt{anciennete\_jour\_sain\_M0} & $\bullet$ & $\bullet$ & $\bullet$ &  \\
+\texttt{ARR\_GDT} &  & $\bullet$ & $\bullet$ & $\bullet$ \\
+\texttt{CAUSE\_SAIN\_M0} & $\bullet$ &  & $\bullet$ & $\bullet$ \\
+\texttt{CODITDBDF\_PAR} & $\bullet$ & $\bullet$ &  & $\bullet$ \\
+\texttt{ARR\_TENDANCE} &  & $\bullet$ &  & $\bullet$ \\
+\texttt{CRTAE\_AG\_SLDEPA} &  & $\bullet$ &  & $\bullet$ \\
+\texttt{ENCOURS\_PAR} & $\bullet$ &  & \texttt{\_max} &  \\
+\texttt{ANCIENNETE\_modif} &  &  &  & $\bullet$ \\
+\texttt{bilan} &  & $\bullet$ &  &  \\
+\texttt{CRTAD\_AG\_NBJDE\_BB} &  &  &  & $\bullet$ \\
+\texttt{CRTAD\_IND\_0015} &  &  & \texttt{\_max} &  \\
+\texttt{Dfo\_max\_Mm4\_Mm36} &  &  &  & $\bullet$ \\
+\texttt{horsbilan} &  &  &  & $\bullet$ \\
+\texttt{nb\_CB\_diff} &  &  &  & $\bullet$ \\
+\texttt{NBJ\_ARR\_MAX\_12M} &  &  & $\bullet$ &  \\
+\texttt{NBJ\_ARR\_MAX\_13\_48M} &  & $\bullet$ &  &  \\
+\texttt{solde\_crediteur} &  & $\bullet$ &  &  \\
+\texttt{solde\_DAV\_moyen} & $\bullet$ &  &  &  \\
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T1} &  &  & \texttt{\_min} &  \\
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T4} &  &  & \texttt{\_min} &  \\
+\midrule
+\textbf{Variables} & \textbf{8} & \textbf{11} & \textbf{11} & \textbf{13} \\
+\bottomrule
+\end{tabular}
+\note{$\bullet$ : variable retenue ; \texttt{\_min} / \texttt{\_max} : version retenue en \SM, minimum ou maximum des membres du foyer.}
+\end{table}
+
+\subsection{Validation statistique}
+
+Les quatre modèles passent tous les contrôles du cours (tableau~\ref{tab:diagnostics} ; détail par modalité en annexe~\ref{ann:modeles}) :
+\begin{itemize}
+    \item \textbf{Test global :} la statistique du rapport de vraisemblance entre le modèle complet et le modèle réduit à la constante est au moins égale à la plus forte des statistiques par variable, soit de 38 à 474 selon le modèle : chaque modèle est globalement très significatif.
+    \item \textbf{Tests par variable :} chaque variable reste significative une fois toutes les autres présentes, au test du rapport de vraisemblance comme au test de Wald robuste aux observations répétées d'un même client.
+    \item \textbf{Tests par modalité :} toutes les modalités ont une $p$-value inférieure à 5\,\% ; c'est le rôle du regroupement automatique de l'étape~2.
+    \item \textbf{Monotonie :} dans chaque variable, les coefficients croissent strictement de la classe la moins risquée à la plus risquée ; tous les odds ratios sont supérieurs à 1 et aucun intervalle de confiance à 95\,\% ne contient 1.
+    \item \textbf{Multicolinéarité :} aucun VIF ne dépasse 2,2, loin du seuil d'alerte de 5. Le contrôle des redondances après discrétisation (section~\ref{sec:discretisation}) a joué son rôle.
+    \item \textbf{Stabilité :} la répartition des dossiers entre les classes de chaque variable varie très peu d'un mois à l'autre, et l'ordre des classes se retrouve sur le test pour toutes les variables.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Diagnostics des modèles retenus}
+\label{tab:diagnostics}
+\begin{tabular}{lrrrr}
+\toprule
+ & \textbf{\SA} & \textbf{\SB} & \textbf{\SM} & \textbf{\SU{} (réf.)} \\
+\midrule
+Statistique LR la plus forte (une variable) & 88 & 304 & 38 & 474 \\
+$p$-value maximale, test LR par variable & 0,0036 & $< 10^{-6}$ & 0,0257 & 0,0003 \\
+$p$-value maximale, test de Wald par variable & 0,0042 & $< 10^{-6}$ & 0,0303 & 0,0015 \\
+$p$-value maximale, par modalité & 0,0276 & 0,0462 & 0,0303 & 0,0437 \\
+Coefficients monotones & oui & oui & oui & oui \\
+Borne basse minimale de l'IC 95\,\% des odds ratios & 1,041 & 1,008 & 1,037 & 1,005 \\
+VIF maximal d'une indicatrice & 2,06 & 2,20 & 1,97 & 2,18 \\
+PSI mensuel maximal d'une variable & 0,008 & 0,002 & 0,039 & 0,010 \\
+Variables dont l'ordre des classes se retrouve sur le test & 8 / 8 & 11 / 11 & 11 / 11 & 13 / 13 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Point d'attention : classes voisines aux coefficients proches.} Le regroupement teste chaque modalité contre la référence, pas contre sa voisine. Quelques classes adjacentes ont donc des coefficients presque égaux : les deux classes risquées du solde minimum en \SA{} (0,845 et 0,852) et en \SB{} (0,850 et 0,948), celles du ratio d'écritures en \SA{} (0,784 et 0,818) et des arriérés anciens en \SB{} (0,491 et 0,520). Dans la grille, elles diffèrent d'un à deux points seulement. Ces classes ont été construites avec un écart de risque d'au moins 30\,\% chaque mois ; c'est une fois les autres variables présentes que leur effet propre se rapproche. Les fusionner simplifierait la grille sans changer l'ordonnancement ; nous les conservons pour rester fidèles à la règle de regroupement fixée à l'avance.
+
+\subsection{Parcimonie}
+
+La courbe de parcimonie ajoute les variables du modèle une à une, dans l'ordre de leur importance pour le XGBoost, et mesure le Gini de test à chaque étape (tableau~\ref{tab:parcimonie} ; détail en annexe~\ref{ann:modeles}). Elle est purement descriptive : le choix des variables a été fait en validation croisée. Cinq ou six variables suffisent à atteindre 95\,\% du Gini final en \SB, en \SM{} et dans le modèle unique (figure~\ref{fig:parcimonie}) ; les suivantes apportent chacune moins d'un point de Gini, mais toutes ont franchi le seuil de gain en validation croisée. Il en faut sept sur huit en \SA, où le pouvoir discriminant est réparti entre les variables et où chacune compte.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Courbe de parcimonie : Gini de test selon le nombre de variables}
+\label{tab:parcimonie}
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Modèle} & \textbf{Variables} & \textbf{1 variable} & \textbf{3 variables} & \shortstack{\textbf{Variables pour}\\\textbf{95\,\% du Gini}} & \shortstack{\textbf{Modèle}\\\textbf{complet}} \\
+\midrule
+\SA & 8 & 0,204 & 0,488 & 7 & 0,736 \\
+\SB & 11 & 0,519 & 0,745 & 5 & 0,831 \\
+\SM & 11 & 0,298 & 0,733 & 6 & 0,840 \\
+\SU & 13 & 0,456 & 0,756 & 5 & 0,831 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{parcimonie_modeles.png}
+\caption{Courbes de parcimonie : Gini de test selon le nombre de variables du modèle}
+\label{fig:parcimonie}
+\end{figure}
+
+\subsection{Segment \SA}
+\responsable{Cheikna}
+
+Le stepwise par ordre de liaison retient huit variables, toutes centrées sur le compte courant et l'historique d'incidents : solde minimum, ancienneté et cause du retour au sain, encours, solde moyen, interdit bancaire, utilisation du découvert et ratio d'écritures. Le regroupement fusionne les deux classes hautes de l'encours ($p = 0{,}81$) et du solde moyen ($p = 0{,}10$) ; la liste complète des regroupements figure en annexe (tableau~\ref{tab:ann_regroupements}). L'enrichissement guidé n'ajoute aucune variable : aucune des variables importantes pour le XGBoost ne fait gagner 0,1 point de Gini en validation croisée. Le découpage fin ne gagne que 0,03 point : la variante L3 est retenue. Avec 316 défauts d'apprentissage, le modèle reste modeste (11 coefficients) ; la cause du retour au sain (odds ratio de 5,1) et l'ancienneté du retour au sain sont les variables les plus significatives.
+
+\subsection{Segment \SB}
+\responsable{Maxime}
+
+Le socle compte huit variables : solde créditeur, utilisation du découvert, arriérés, solde minimum, épargne (\texttt{CRTAE\_AG\_SLDEPA}), tendance des arriérés, ancienneté du retour au sain et interdit bancaire. Le regroupement fusionne les arriérés faibles avec l'absence d'arriéré ($p = 0{,}96$), la première classe d'utilisation du découvert avec la référence ($p = 0{,}38$), et ramène le solde créditeur de cinq à trois classes. L'enrichissement guidé ajoute trois variables : le bilan, le ratio d'écritures et les arriérés anciens (13 à 48 mois). Le découpage fin fait perdre 0,6 point de Gini en validation croisée : la variante L3 est retenue, avec 11 variables et 20 coefficients. Les arriérés dominent (statistique LR de 304, odds ratio de 3,6), suivis de la tendance des arriérés et du solde créditeur.
+
+\subsection{Segment \SM}
+\responsable{Anis}
+
+Le stepwise par ordre de liaison retient d'abord douze variables, mais le regroupement en élimine quatre : toutes leurs modalités se révèlent non significatives une fois les autres variables présentes, et fusionnent en une seule classe (\texttt{CRTAD\_IND\_0038\_max}, \texttt{CRTAD\_AG\_NBJDE\_BA}, \texttt{SOLDE\_RATIO\_T\_vs\_HIST\_min} et \texttt{CRTAD\_AG\_MVTAFF\_IND\_0010\_min}). Avec 199 défauts d'apprentissage, le segment ne peut pas soutenir beaucoup de classes. L'enrichissement guidé ajoute quatre variables : les arriérés, l'utilisation du découvert et deux évolutions récentes du solde du foyer. Le découpage fin gagne 0,37 point de Gini en validation croisée : la variante L4 est retenue. Dans cette variante, le solde moyen et le défaut passé sur trois ans perdent à leur tour toutes leurs classes, et la cause du retour au sain entre. Le modèle final compte 11 variables pour seulement 14 coefficients, presque toutes à deux classes. Six sont des versions propres au foyer (\texttt{\_min} ou \texttt{\_max}), ce qui confirme l'intérêt d'un modèle dédié aux multi-détenus. Les variables les plus significatives sont l'encours maximal du foyer, la cause du retour au sain et le solde minimum du foyer, dont la classe la plus risquée multiplie la cote par 7 ; l'intervalle de confiance de cet odds ratio, de 3,3 à 15, rappelle la faible volumétrie. Les deux évolutions de solde et l'ancienneté du retour au sain sont les variables les moins significatives de toutes les grilles ($p$ entre 0,010 et 0,026), et le ratio d'écritures maximal a le PSI mensuel le plus élevé (0,039), toujours loin du seuil de 0,10.
+
+\subsection{Modèle unique \SU{} (référence)}
+
+Le socle compte onze variables, enrichi de deux (le nombre de jours débiteurs et le ratio d'écritures). Le découpage fin gagne 0,20 point de Gini en validation croisée, juste au seuil de 0,2 point : la variante L4 est retenue, avec 13 variables et 22 coefficients, la grille la plus longue. La variable de segmentation, pourtant candidate, n'entre pas : une fois connus le solde minimum, l'épargne, les arriérés et le découvert, savoir à quel segment appartient le client n'apporte plus d'information. Le modèle unique retient en revanche des variables absentes des grilles par segment, comme l'ancienneté de la relation, le hors-bilan ou le nombre de cartes à débit différé : sur une population plus large, il a besoin de variables plus générales. La comparaison de ses performances avec celles des modèles par segment est faite en section~\ref{sec:modele_unique}.
+
+% =================================================================
+\section{Analyse des performances}                              % ~3 p.
+% ch. 5.3 : Gini, KS ; incertitude du Gini (IC 95 %)
+
+\subsection{Performances en développement et sur l'OOT}
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lccccc}
+\toprule
+Segment & Défauts test & Gini train & Gini test [IC 95\,\%] & Gini dev (CV) & Gini OOT \\
+\midrule
+\SA & 90  & 0,718 & 0,666 [0,56 ; 0,77] & 0,704 & 0,649 \\
+\SB & 470 & 0,844 & 0,829 [0,80 ; 0,85] & ---   & 0,780 \\
+\SM & 56  & 0,824 & 0,782 [0,67 ; 0,89] & 0,812 & 0,812 \\
+\midrule
+Portefeuille & & & & & 0,772 \\
+\bottomrule
+\end{tabular}
+\caption{Gini par segment}
+\end{table}
+
+\subsection{Segmentation contre modèle unique}\label{sec:modele_unique}
+
+Le modèle unique (\SU), présenté comme référence tout au long du rapport, permet de trancher la question laissée ouverte par la segmentation (section~\ref{sec:segmentation}) : l'AIC préférait trois segments, le BIC un modèle unique. Pour trancher sur le pouvoir discriminant hors échantillon, nous avons construit un \textbf{modèle unique} avec exactement la même méthode que les trois modèles par segment (discrétisation, sélection guidée, grille PDO, CHR et échelle maître), sur l'ensemble de la population. La variable de segmentation faisait partie des candidates ; la sélection ne l'a pas retenue. Le modèle est estimé sur les \textbf{mêmes dossiers d'apprentissage et de test} que les modèles par segment, ce qui permet une comparaison dossier par dossier. Il retient 12 variables, toutes significatives, aux coefficients monotones. Le critère de décision, fixé avant d'examiner les résultats, est le \textbf{Gini sur le test de développement} ; l'OOT sert de confirmation.\\
+
+\begin{table}[H]
+\centering
+\caption{Gini des trois modèles par segment et du modèle unique, sur les mêmes dossiers}
+\label{tab:modele_unique}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Test de développement}} & \multicolumn{2}{c}{\textbf{OOT (déc. 2024)}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+ & \textbf{Par segment} & \textbf{Modèle unique} & \textbf{Par segment} & \textbf{Modèle unique} \\
+\midrule
+\textbf{Portefeuille, score} & \textbf{0,822} & 0,817 & 0,769 & \textbf{0,776} \\
+Portefeuille, échelle maître & \textbf{0,802} & 0,794 & 0,747 & \textbf{0,757} \\
+Portefeuille, AUC-PR du score & \textbf{0,171} & 0,152 & 0,127 & 0,127 \\
+\midrule
+\quad \SA, score & 0,753 & 0,739 & 0,659 & 0,666 \\
+\quad \SB, score & 0,829 & 0,826 & 0,780 & 0,789 \\
+\quad \SM, score & 0,845 & 0,847 & 0,811 & 0,809 \\
+\quad \SM, CHR & 0,802 & \textbf{0,835} & 0,752 & \textbf{0,787} \\
+\midrule
+Variables par grille & 9 / 11 / 8 & 12 & & \\
+Coefficients estimés (hors constantes) & 42 & 19 & & \\
+CHR / grades actifs & 15 / 8 & 6 / 6 & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{modele_unique_vs_segments.png}
+\caption{Gini du score : trois modèles par segment contre modèle unique, sur le test de développement (gauche) et sur l'OOT (droite)}
+\label{fig:modele_unique}
+\end{figure}
+
+Les résultats se lisent ainsi (tableau~\ref{tab:modele_unique}, figure~\ref{fig:modele_unique}) :
+\begin{itemize}
+    \item \textbf{Sur le test, la segmentation l'emporte de peu :} $+0{,}4$ point de Gini sur le score du portefeuille, $+0{,}7$ point sur l'échelle maître et $+1{,}9$ point d'AUC-PR. Selon le critère fixé à l'avance, la segmentation est conservée.
+    \item \textbf{Sur l'OOT, l'écart s'inverse :} le modèle unique gagne environ un point de Gini. Ces écarts, de signe opposé sur les deux échantillons, sont de l'ordre de l'incertitude d'un Gini de portefeuille : \textbf{la segmentation n'apporte pas de gain robuste en discrimination}, ce que laissait déjà entrevoir le BIC.
+    \item \textbf{Le modèle unique est plus économe :} 19 coefficients et 6 classes, contre 42 coefficients et 15 classes pour les trois modèles. La segmentation offre en contrepartie des grilles plus courtes pour chaque client (9, 11 et 8 variables contre 12) et des variables adaptées à chaque clientèle ; la sélection du modèle unique s'est aussi montrée plus instable, fusionner deux classes d'une seule variable ayant changé trois des variables retenues.
+    \item \textbf{\SM{} est mieux servi par le modèle unique :} au niveau des CHR, le modèle unique gagne $3{,}3$ points sur le test et $3{,}5$ points sur l'OOT. Avec 284 défauts, \SM{} profite de la mise en commun de l'information, ce qui rejoint le test par paire, qui ne séparait pas \SM{} de \SA.
+\end{itemize}
+Nous conservons donc la segmentation D4, conformément au critère annoncé, mais \textbf{pour des raisons métier et de qualité de l'information plutôt que de performance}. Noter les multi-détenus avec un modèle commun aux mono-détenus sans engagement constitue la principale piste d'amélioration de ce découpage.
+% lecture : avec 56 à 90 défauts, le Gini de test a un IC d'environ ±10 points ;
+% la validation croisée est la bonne référence (SM : 0,812 en CV, 0,812 en OOT)
+
+\subsection{Stabilité dans le temps}                            % ch. 9.3
+% PSI du score, des CHR et des grades < 0,06 : population stable
+% resserrement des écarts de risque (G2 : 0,075 % → 0,11 % ; G10 : 14,0 % → 15,0 %),
+% baisse des IV (SB : ARR_GDT 1,33 → 0,41) ; contexte 2021 vs 2024
+% CODITDBDF_PAR (SB) : classe G2 de 0,6 % à 5,9 % des dossiers, taux 16,5 % → 4,5 %
+
+\subsection{Correction de la notation \SA}
+% 10,4 % des SA de l'OOT sans âge, ancienneté ni activité professionnelle (taux de défaut 1,40 %) ;
+% classe jamais observée → classe la plus risquée ; Gini OOT SA 0,605 → 0,649,
+% CHR 0,488 → 0,609, échelle maître du portefeuille 0,721 → 0,746
+
+% =================================================================
+\section{Élaboration de la grille de score}                     % ~2 p.
+% ch. 6 : Factor = PDO / ln 2, Offset = 600 − Factor · ln 50 ; points par modalité
+% grilles complètes en annexe
+
+\subsection{Grilles PDO par segment}
+% étendue des scores, arrondi des points sans perte de Gini
+
+\subsection{Comparaison avec la grille normalisée}
+% ch. 6.3–6.4 : même ordonnancement, lecture différente
+
+% =================================================================
+\section{Modèles challengers}                                   % ~2 p.
+% ch. 5.2 : modèle concurrent obligatoire, jamais retenu comme final
+% tableau : logit vs challenger par segment
+%   SA : XGBoost 0,723 en test (+5,7 points)
+%   SB : XGBoost 0,862 en test (+3,3 points, écart significatif)
+%   SM : gradient boosting 0,833 en test, mais 0,799 en validation croisée (sur-apprentissage)
+% ce que coûte la grille explicable, et pourquoi le logit est retenu
+
+% =================================================================
+\section{Mise en classe et échelle maître}                      % ~3 p.
+% ch. 7
+
+\subsection{Classes homogènes de risque}
+% méthode commune ; puis choix par segment
+% SA (Cheikna) : 4 CHR
+% SB (Maxime) : 6 CHR ; inversion CHR 2/3 sur le test, ordre rétabli sur l'OOT ; variante à 5 CHR
+% SM (Anis) : 4 CHR
+% contrôles : stabilité, homogénéité intra (variable exogène), hétérogénéité inter, perte d'information
+
+\subsection{Échelle maître commune}                             % ch. 7.5
+% 6 grades occupés sur l'OOT (G2 à G10), taux strictement croissants (0,11 % à 15,0 %),
+% grades voisins tous séparés ; G2 homogène entre segments (p = 0,96)
+% perte d'information OOT : score 0,772 → CHR 0,743 → échelle maître 0,746
+
+% =================================================================
+\section{Conclusion et préconisations}                          % ~2 p.
+% résultats : Gini OOT 0,772 (score), 0,746 (échelle maître)
+% limites et points volontairement écartés :
+%   calibrage non traité (LRA, MoC) alors que les taux OOT dépassent ceux du développement ;
+%   traitement de l'âge différent selon les segments ;
+%   échantillon de test utilisé pour certains choix (découpages, CHR, arrêt XGBoost SA) ;
+%   dérive de CODITDBDF_PAR ; origine des dossiers SA sans données client
+% préconisations : scinder les CHR 1 (G2 = 61 % du portefeuille), affiner la queue de SB,
+% suivre les variables en dérive, calibrer sur une longue période
+
+% ================= Annexes =================
+\newpage
+\appendix
+\section{Pré-sélection des variables : détail par segment}\label{ann:preselection}
+
+Les tableaux de cette annexe détaillent la pré-sélection décrite en section~\ref{sec:desc}. L'IV y est calculée sur un découpage fin en dix tranches, avant toute discrétisation : elle est donc plus élevée que l'IV des variables découpées (annexe~\ref{ann:discretisation}).
+
+\subsection{Candidates à IV supérieure à 0,5 (contrôle de fuite)}
+
+\begin{longtable}{lrr}
+\caption{Candidates à IV supérieure à 0,5, par segment}\label{tab:ann_iv_fortes}\\
+\toprule
+\textbf{Variable} & \textbf{IV (dix tranches)} & \textbf{Manquants} \\
+\endfirsthead
+\toprule
+\textbf{Variable} & \textbf{IV (dix tranches)} & \textbf{Manquants} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\midrule
+\multicolumn{3}{l}{\textbf{\SA} (8 variables)} \\
+\texttt{MINSOLDE\_PAR} & 0,81 & 0,0\,\% \\
+\texttt{anciennete\_jour\_sain\_M0} & 0,76 & 0,0\,\% \\
+\texttt{CRTAD\_AG\_NBJDE\_BA} & 0,75 & 0,0\,\% \\
+\texttt{solde\_DAV\_moyen} & 0,73 & 0,0\,\% \\
+\texttt{Dfo\_max\_Mm4\_Mm6} & 0,55 & 0,7\,\% \\
+\texttt{ENCOURS\_PAR} & 0,55 & 0,0\,\% \\
+\texttt{CRTAD\_AG\_NBJDE\_BB} & 0,54 & 0,0\,\% \\
+\texttt{Dfo\_max\_Mm1\_Mm3} & 0,54 & 0,7\,\% \\
+\midrule
+\multicolumn{3}{l}{\textbf{\SB} (20 variables)} \\
+\texttt{solde\_crediteur} & 1,89 & 0,0\,\% \\
+\texttt{horsbilan} & 1,77 & 0,0\,\% \\
+\texttt{MINSOLDE\_PAR} & 1,72 & 0,0\,\% \\
+\texttt{ARR\_GDT} & 1,68 & 0,0\,\% \\
+\texttt{bilan} & 1,68 & 0,0\,\% \\
+\texttt{CRTAD\_AG\_NBJDE\_BB} & 1,44 & 0,0\,\% \\
+\texttt{CRTAE\_AG\_SLDEPA} & 1,33 & 0,0\,\% \\
+\texttt{RATIO\_SOLDE\_MOYEN\_SUR\_EPARGNE} & 1,13 & 25,9\,\% \\
+\texttt{RATIO\_NBJDEB\_NONAUTO\_SUR\_NBJDEB} & 1,04 & 57,2\,\% \\
+\texttt{solde\_debiteur} & 0,98 & 0,0\,\% \\
+\texttt{NBJ\_ARR\_SS} & 0,84 & 0,0\,\% \\
+\texttt{NBJ\_ARR\_SS\_max\_Mm1\_Mm3} & 0,75 & 0,2\,\% \\
+\texttt{CRTAD\_AG\_MVTAFF\_IND\_0010} & 0,71 & 0,0\,\% \\
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T4} & 0,66 & 4,0\,\% \\
+\texttt{anciennete\_jour\_sain\_M0} & 0,61 & 0,0\,\% \\
+\texttt{NBJDE\_RATIO\_A\_vs\_A1} & 0,54 & 45,2\,\% \\
+\texttt{RATIO\_ECR} & 0,52 & 1,3\,\% \\
+\texttt{NBJ\_ARR\_SS\_max\_Mm25\_Mm36} & 0,52 & 7,2\,\% \\
+\texttt{CRTAD\_IND\_0042} & 0,50 & 0,0\,\% \\
+\texttt{SOLDE\_RATIO\_T\_vs\_HIST} & 0,50 & 1,4\,\% \\
+\midrule
+\multicolumn{3}{l}{\textbf{\SM} (25 variables)} \\
+\texttt{MINSOLDE\_PAR\_min} & 1,88 & 0,0\,\% \\
+\texttt{CRTAD\_AG\_NBJDE\_BA} & 1,57 & 0,0\,\% \\
+\texttt{CRTAD\_IND\_0038\_max} & 1,50 & 0,0\,\% \\
+\texttt{CRTAD\_IND\_0015\_max} & 1,43 & 0,0\,\% \\
+\texttt{solde\_DAV\_moyen} & 1,30 & 0,0\,\% \\
+\texttt{CRTAD\_AG\_NBJDE\_BB\_min} & 1,24 & 0,0\,\% \\
+\texttt{RATIO\_NBJDEB\_NONAUTO\_SUR\_NBJDEB} & 1,16 & 70,0\,\% \\
+\texttt{RATIO\_NBJDEB\_NONAUTO\_SUR\_NBJ\_min} & 1,16 & 70,0\,\% \\
+\texttt{ENCOURS\_PAR\_max} & 1,14 & 0,0\,\% \\
+\texttt{CRTAD\_AG\_SOLDE\_T4\_max} & 0,97 & 0,0\,\% \\
+\texttt{RATIO\_SOLDE\_MOYEN\_SUR\_EPAR\_min} & 0,97 & 24,6\,\% \\
+\texttt{NBJDE\_RATIO\_A\_vs\_A1\_max} & 0,95 & 57,1\,\% \\
+\texttt{ARR\_GDT} & 0,93 & 0,0\,\% \\
+\texttt{SOLDE\_RATIO\_T\_vs\_HIST\_min} & 0,84 & 1,3\,\% \\
+\texttt{ENCOURS\_PAR\_min} & 0,82 & 0,0\,\% \\
+\texttt{RATIO\_SOLDE\_MOYEN\_SUR\_EPAR\_max} & 0,78 & 24,6\,\% \\
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T4\_min} & 0,77 & 2,6\,\% \\
+\texttt{CRTAD\_AG\_NBJDE\_BC\_min} & 0,73 & 0,0\,\% \\
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T1\_min} & 0,65 & 1,6\,\% \\
+\texttt{SOLDE\_RATIO\_T\_vs\_HIST\_max} & 0,58 & 1,3\,\% \\
+\texttt{RATIO\_ECR\_max} & 0,53 & 1,6\,\% \\
+\texttt{CRTAV\_IND\_0165} & 0,52 & 0,0\,\% \\
+\texttt{bilan} & 0,51 & 0,0\,\% \\
+\texttt{SOLDE\_VOLATILITE\_5T\_min} & 0,51 & 0,0\,\% \\
+\texttt{anciennete\_jour\_sain\_M0} & 0,50 & 0,0\,\% \\
+\midrule
+\multicolumn{3}{l}{\textbf{\SU} (14 variables)} \\
+\texttt{MINSOLDE\_PAR} & 1,56 & 0,0\,\% \\
+\texttt{solde\_DAV\_moyen} & 1,33 & 0,0\,\% \\
+\texttt{ARR\_GDT} & 1,28 & 0,0\,\% \\
+\texttt{CRTAD\_AG\_NBJDE\_BB} & 1,24 & 0,0\,\% \\
+\texttt{CRTAE\_AG\_SLDEPA} & 1,04 & 0,0\,\% \\
+\texttt{RATIO\_NBJDEB\_NONAUTO\_SUR\_NBJDEB} & 0,95 & 69,6\,\% \\
+\texttt{bilan} & 0,94 & 0,0\,\% \\
+\texttt{RATIO\_SOLDE\_MOYEN\_SUR\_EPARGNE} & 0,85 & 31,9\,\% \\
+\texttt{solde\_debiteur} & 0,74 & 0,0\,\% \\
+\texttt{NBJ\_ARR\_SS} & 0,66 & 0,0\,\% \\
+\texttt{NBJ\_ARR\_SS\_max\_Mm1\_Mm3} & 0,60 & 0,4\,\% \\
+\texttt{CRTAD\_AG\_NBJDE\_BC} & 0,58 & 0,0\,\% \\
+\texttt{anciennete\_jour\_sain\_M0} & 0,55 & 0,0\,\% \\
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T4} & 0,53 & 7,5\,\% \\
+\end{longtable}
+
+\subsection{Variables écartées pour valeurs manquantes}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Variables écartées pour au moins 95\,\% de valeurs manquantes (taux de manquants)}
+\label{tab:ann_manquants}
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+\textbf{Segment} & \textbf{Variables} \\
+\midrule
+\SA & \texttt{MVTAFF\_STABILITE\_2T\_vs\_12M} (98,9\,\%), \texttt{CODITDBDF\_PRO} (98,8\,\%), \texttt{CRTOC\_TOK\_0010} (98,8\,\%), \texttt{CODETAJUR} (96,7\,\%) \\
+\SB & \texttt{MVTAFF\_STABILITE\_2T\_vs\_12M} (98,0\,\%), \texttt{CODITDBDF\_PRO} (97,9\,\%), \texttt{CRTOC\_TOK\_0010} (97,9\,\%), \texttt{CODETAJUR} (95,5\,\%) \\
+\SM & \texttt{MVTAFF\_STABILITE\_2T\_vs\_12M\_min} (96,4\,\%), \texttt{MVTAFF\_STABILITE\_2T\_vs\_12M} (96,4\,\%), \texttt{MVTAFF\_STABILITE\_2T\_vs\_12M\_max} (96,4\,\%), \texttt{CODITDBDF\_PRO} (96,3\,\%), \texttt{CODITDBDF\_PRO\_min} (96,3\,\%), \texttt{CODITDBDF\_PRO\_max} (96,3\,\%) \\
+\SU & \texttt{CRTOC\_TOK\_0010} (98,7\,\%), \texttt{MVTAFF\_STABILITE\_2T\_vs\_12M} (97,9\,\%), \texttt{CODITDBDF\_PRO} (97,8\,\%), \texttt{CODETAJUR} (96,9\,\%) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Variables construites}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Variables construites : IV d'apprentissage après discrétisation et statut final}
+\label{tab:ann_construites}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Variable} & \textbf{\SA} & \textbf{\SB} & \textbf{\SM} & \textbf{\SU{} (réf.)} \\
+\midrule
+\texttt{Dfo\_max\_Mm4\_Mm36} & 0,53 (retenue) & 0,26 (retenue) & 0,36 (retenue) & 0,32 (retenue) \\
+\texttt{NB\_FENETRES\_ARR} & 0,49 (retenue) & 1,07 (redondante) & 0,74 (redondante) & 0,98 (redondante) \\
+\texttt{NBJ\_ARR\_MAX\_12M} & 0,31 (retenue) & 1,10 (retenue) & 0,71 (retenue) & 0,92 (retenue) \\
+\texttt{NBJ\_ARR\_MAX\_13\_48M} & 0,46 (retenue) & 0,79 (retenue) & 0,42 (retenue) & 0,68 (retenue) \\
+\texttt{ARR\_TENDANCE} & 0,50 (instable) & 1,18 (retenue) & 0,79 (retenue) & 1,05 (retenue) \\
+\texttt{TX\_UTIL\_DAV} & 0,15 (retenue) & 1,79 (retenue) & 0,72 (retenue) & 1,11 (retenue) \\
+\bottomrule
+\end{tabular}
+\note{« une classe » : la discrétisation n'a pu former qu'une seule classe (variable trop rare dans le segment) ; « redondante » : V de Cramér supérieur à 0,70 avec une variable d'IV plus élevée.}
+\end{table}
+
+
+\section{Discrétisation : variables retenues par segment}\label{ann:discretisation}
+
+Variables retenues pour la modélisation à l'issue de la discrétisation et du contrôle des redondances (section~\ref{sec:discretisation}), classées par IV d'apprentissage décroissante. Le PSI est le maximum, sur les quatre mois, de l'indice de stabilité de la répartition entre classes.
+
+\begingroup\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{llrrrr}
+\caption{Variables retenues après discrétisation : \SA (22 variables)}\label{tab:ann_disc_SA}\\
+\toprule
+\textbf{Variable} & \textbf{Méthode} & \textbf{Classes} & \textbf{IV train} & \textbf{IV test} & \textbf{PSI max} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Variable} & \textbf{Méthode} & \textbf{Classes} & \textbf{IV train} & \textbf{IV test} & \textbf{PSI max} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\texttt{MINSOLDE\_PAR} & quantiles & 3 & 0,68 & 1,13 & 0,000 \\
+\texttt{anciennete\_jour\_sain\_M0} & arbre & 3 & 0,63 & 1,01 & 0,001 \\
+\texttt{CRTAD\_AG\_NBJDE\_BA} & arbre & 3 & 0,60 & 1,13 & 0,000 \\
+\texttt{Dfo\_max\_Mm4\_Mm36} & modalités brutes & 2 & 0,53 & 0,70 & 0,000 \\
+\texttt{ENCOURS\_PAR} & quantiles & 3 & 0,51 & 0,74 & 0,000 \\
+\texttt{NB\_FENETRES\_ARR} & modalités brutes & 3 & 0,49 & 0,65 & 0,000 \\
+\texttt{NBJ\_ARR\_MAX\_13\_48M} & quantiles & 3 & 0,46 & 0,81 & 0,000 \\
+\texttt{CAUSE\_SAIN\_M0} & modalités brutes & 2 & 0,44 & 0,53 & 0,000 \\
+\texttt{solde\_DAV\_moyen} & XGBoost & 3 & 0,43 & 0,38 & 0,000 \\
+\texttt{CRTAD\_AG\_NBJDE\_BB} & quantiles & 2 & 0,41 & 0,80 & 0,001 \\
+\texttt{NBJ\_ARR\_MAX\_12M} & quantiles & 2 & 0,31 & 0,34 & 0,001 \\
+\texttt{ANCIENNETE\_modif} & quantiles & 3 & 0,25 & 0,34 & 0,000 \\
+\texttt{RATIO\_SOLDE\_MOYEN\_SUR\_EPARGNE} & arbre & 3 & 0,24 & 0,31 & 0,000 \\
+\texttt{CODITDBDF\_PAR} & modalités brutes & 2 & 0,16 & 0,24 & 0,000 \\
+\texttt{TX\_UTIL\_DAV} & modalités brutes & 2 & 0,15 & 0,34 & 0,001 \\
+\texttt{RATIO\_ECR} & XGBoost & 3 & 0,14 & 0,19 & 0,008 \\
+\texttt{SOLDE\_VOLATILITE\_5T} & XGBoost & 2 & 0,14 & 0,22 & 0,000 \\
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T1} & quantiles & 3 & 0,14 & 0,11 & 0,002 \\
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T4} & XGBoost & 3 & 0,11 & 0,17 & 0,000 \\
+\texttt{SOLDE\_PENTE\_3T} & quantiles & 2 & 0,09 & 0,08 & 0,000 \\
+\texttt{SOLDE\_RATIO\_T\_vs\_HIST} & quantiles & 3 & 0,09 & 0,14 & 0,000 \\
+\texttt{SOLDE\_PENTE\_5T} & quantiles & 2 & 0,08 & 0,05 & 0,000 \\
+\end{longtable}
+\endgroup
+
+\begingroup\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{llrrrr}
+\caption{Variables retenues après discrétisation : \SB (36 variables)}\label{tab:ann_disc_SB}\\
+\toprule
+\textbf{Variable} & \textbf{Méthode} & \textbf{Classes} & \textbf{IV train} & \textbf{IV test} & \textbf{PSI max} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Variable} & \textbf{Méthode} & \textbf{Classes} & \textbf{IV train} & \textbf{IV test} & \textbf{PSI max} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\texttt{solde\_crediteur} & quantiles & 5 & 1,98 & 1,73 & 0,001 \\
+\texttt{TX\_UTIL\_DAV} & arbre & 4 & 1,79 & 1,73 & 0,002 \\
+\texttt{ARR\_GDT} & quantiles & 3 & 1,79 & 1,95 & 0,000 \\
+\texttt{MINSOLDE\_PAR} & arbre & 3 & 1,79 & 1,50 & 0,000 \\
+\texttt{horsbilan} & quantiles & 3 & 1,69 & 1,75 & 0,001 \\
+\texttt{CRTAD\_AG\_NBJDE\_BB} & XGBoost & 4 & 1,45 & 1,41 & 0,000 \\
+\texttt{bilan} & quantiles & 2 & 1,38 & 1,37 & 0,002 \\
+\texttt{CRTAE\_AG\_SLDEPA} & XGBoost & 4 & 1,30 & 1,09 & 0,000 \\
+\texttt{solde\_debiteur} & XGBoost & 3 & 1,21 & 1,09 & 0,001 \\
+\texttt{ARR\_TENDANCE} & modalités brutes & 3 & 1,18 & 0,97 & 0,000 \\
+\texttt{NBJ\_ARR\_MAX\_12M} & arbre & 4 & 1,10 & 0,92 & 0,000 \\
+\texttt{RATIO\_SOLDE\_MOYEN\_SUR\_EPARGNE} & XGBoost & 3 & 0,96 & 1,06 & 0,000 \\
+\texttt{NBJ\_ARR\_SS} & quantiles & 2 & 0,83 & 0,85 & 0,000 \\
+\texttt{NBJ\_ARR\_MAX\_13\_48M} & arbre & 5 & 0,79 & 0,64 & 0,000 \\
+\texttt{CRTAD\_AG\_MVTAFF\_IND\_0010} & XGBoost & 4 & 0,71 & 0,69 & 0,008 \\
+\texttt{anciennete\_jour\_sain\_M0} & arbre & 4 & 0,63 & 0,61 & 0,000 \\
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T4} & quantiles & 3 & 0,57 & 0,81 & 0,000 \\
+\texttt{NBJDE\_RATIO\_A\_vs\_A1} & arbre & 4 & 0,56 & 0,43 & 0,001 \\
+\texttt{engagement} & XGBoost & 3 & 0,54 & 0,57 & 0,001 \\
+\texttt{CRTAD\_IND\_0042} & arbre & 3 & 0,49 & 0,50 & 0,010 \\
+\texttt{CRTAD\_AG\_NBJDE\_BC} & arbre & 3 & 0,49 & 0,39 & 0,000 \\
+\texttt{SOLDE\_VOLATILITE\_5T} & arbre & 4 & 0,46 & 0,26 & 0,000 \\
+\texttt{PART\_EPARGNE\_DANS\_AVOIRS} & arbre & 3 & 0,44 & 0,47 & 0,000 \\
+\texttt{ANCIENNETE\_modif} & XGBoost & 4 & 0,41 & 0,44 & 0,000 \\
+\texttt{RATIO\_ECR} & XGBoost & 3 & 0,41 & 0,39 & 0,010 \\
+\texttt{SOLDE\_RATIO\_T\_vs\_HIST} & arbre & 2 & 0,37 & 0,39 & 0,000 \\
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T1} & quantiles & 3 & 0,33 & 0,40 & 0,001 \\
+\texttt{SOLDE\_PENTE\_5T} & quantiles & 3 & 0,32 & 0,29 & 0,000 \\
+\texttt{SOLDE\_PENTE\_4T} & arbre & 3 & 0,32 & 0,28 & 0,005 \\
+\texttt{CRTAD\_AG\_NBECR\_B} & quantiles & 3 & 0,30 & 0,39 & 0,001 \\
+\texttt{Dfo\_max\_Mm4\_Mm36} & modalités brutes & 2 & 0,26 & 0,22 & 0,000 \\
+\texttt{CODITDBDF\_PAR} & modalités brutes & 2 & 0,25 & 0,14 & 0,000 \\
+\texttt{CAUSE\_SAIN\_M0} & modalités brutes & 2 & 0,24 & 0,24 & 0,000 \\
+\texttt{CRTPI\_IND\_0036} & arbre & 2 & 0,18 & 0,19 & 0,000 \\
+\texttt{nb\_CB\_diff} & modalités brutes & 2 & 0,08 & 0,03 & 0,000 \\
+\texttt{CRTAD\_IND\_0205} & arbre & 2 & 0,05 & 0,03 & 0,000 \\
+\end{longtable}
+\endgroup
+
+\begingroup\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{llrrrr}
+\caption{Variables retenues après discrétisation : \SM (37 variables)}\label{tab:ann_disc_SM}\\
+\toprule
+\textbf{Variable} & \textbf{Méthode} & \textbf{Classes} & \textbf{IV train} & \textbf{IV test} & \textbf{PSI max} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Variable} & \textbf{Méthode} & \textbf{Classes} & \textbf{IV train} & \textbf{IV test} & \textbf{PSI max} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\texttt{MINSOLDE\_PAR\_min} & XGBoost & 4 & 2,13 & 1,70 & 0,000 \\
+\texttt{CRTAD\_AG\_NBJDE\_BA} & quantiles & 4 & 1,69 & 1,39 & 0,001 \\
+\texttt{CRTAD\_IND\_0015\_max} & quantiles & 3 & 1,50 & 1,23 & 0,002 \\
+\texttt{CRTAD\_IND\_0038\_max} & quantiles & 3 & 1,39 & 1,63 & 0,003 \\
+\texttt{solde\_DAV\_moyen} & quantiles & 3 & 1,35 & 1,07 & 0,000 \\
+\texttt{CRTAD\_AG\_NBJDE\_BB\_min} & quantiles & 3 & 1,31 & 1,09 & 0,001 \\
+\texttt{ARR\_GDT} & quantiles & 2 & 0,99 & 0,82 & 0,000 \\
+\texttt{CRTAD\_AG\_SOLDE\_T4\_max} & XGBoost & 3 & 0,95 & 1,17 & 0,000 \\
+\texttt{ENCOURS\_PAR\_max} & arbre & 2 & 0,93 & 1,48 & 0,000 \\
+\texttt{NBJDE\_RATIO\_A\_vs\_A1\_max} & quantiles & 4 & 0,85 & 0,75 & 0,001 \\
+\texttt{ARR\_TENDANCE} & modalités brutes & 3 & 0,79 & 0,80 & 0,000 \\
+\texttt{CRTAD\_AG\_NBJDE\_BC\_min} & XGBoost & 3 & 0,78 & 0,68 & 0,001 \\
+\texttt{TX\_UTIL\_DAV} & quantiles & 3 & 0,72 & 0,64 & 0,001 \\
+\texttt{SOLDE\_RATIO\_T\_vs\_HIST\_min} & XGBoost & 3 & 0,71 & 0,57 & 0,001 \\
+\texttt{NBJ\_ARR\_MAX\_12M} & arbre & 3 & 0,71 & 0,58 & 0,000 \\
+\texttt{RATIO\_SOLDE\_MOYEN\_SUR\_EPAR\_min} & quantiles & 3 & 0,69 & 0,48 & 0,000 \\
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T4\_min} & arbre & 2 & 0,66 & 0,59 & 0,000 \\
+\texttt{ENCOURS\_PAR\_min} & arbre & 2 & 0,59 & 1,16 & 0,000 \\
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T1\_min} & XGBoost & 3 & 0,58 & 0,49 & 0,002 \\
+\texttt{SOLDE\_VOLATILITE\_5T\_min} & quantiles & 4 & 0,51 & 0,52 & 0,000 \\
+\texttt{CAUSE\_SAIN\_M0} & modalités brutes & 2 & 0,48 & 0,51 & 0,000 \\
+\texttt{CRTAD\_AG\_MVTAFF\_IND\_0010\_min} & quantiles & 3 & 0,42 & 0,39 & 0,009 \\
+\texttt{NBJ\_ARR\_MAX\_13\_48M} & quantiles & 4 & 0,42 & 0,64 & 0,001 \\
+\texttt{ANCIENNETE\_modif} & XGBoost & 3 & 0,41 & 0,63 & 0,000 \\
+\texttt{anciennete\_jour\_sain\_M0} & quantiles & 2 & 0,38 & 0,61 & 0,000 \\
+\texttt{Dfo\_max\_Mm4\_Mm36} & modalités brutes & 2 & 0,36 & 0,56 & 0,000 \\
+\texttt{SOLDE\_VOLATILITE\_3T} & arbre & 3 & 0,34 & 0,35 & 0,000 \\
+\texttt{SOLDE\_PENTE\_4T\_min} & arbre & 2 & 0,33 & 0,26 & 0,007 \\
+\texttt{RATIO\_ECR\_max} & arbre & 2 & 0,31 & 0,34 & 0,039 \\
+\texttt{SOLDE\_PENTE\_5T} & arbre & 2 & 0,29 & 0,15 & 0,001 \\
+\texttt{CRTAD\_AG\_MVTAFF\_IND\_0010\_max} & XGBoost & 3 & 0,28 & 0,34 & 0,014 \\
+\texttt{bilan} & arbre & 2 & 0,28 & 0,40 & 0,000 \\
+\texttt{CRTAD\_IND\_0042\_min} & arbre & 2 & 0,19 & 0,27 & 0,003 \\
+\texttt{SOLDE\_PENTE\_3T\_min} & XGBoost & 2 & 0,19 & 0,19 & 0,001 \\
+\texttt{SOLDE\_PENTE\_3T\_max} & quantiles & 2 & 0,17 & 0,13 & 0,001 \\
+\texttt{RATIO\_ECR\_min} & quantiles & 2 & 0,10 & 0,19 & 0,026 \\
+\texttt{CRTAR\_IND\_0036\_max} & quantiles & 2 & 0,06 & 0,12 & 0,000 \\
+\end{longtable}
+\endgroup
+
+\begingroup\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{llrrrr}
+\caption{Variables retenues après discrétisation : \SU{} (référence) (34 variables)}\label{tab:ann_disc_SU}\\
+\toprule
+\textbf{Variable} & \textbf{Méthode} & \textbf{Classes} & \textbf{IV train} & \textbf{IV test} & \textbf{PSI max} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Variable} & \textbf{Méthode} & \textbf{Classes} & \textbf{IV train} & \textbf{IV test} & \textbf{PSI max} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\texttt{MINSOLDE\_PAR} & arbre & 5 & 1,57 & 1,60 & 0,000 \\
+\texttt{ARR\_GDT} & arbre & 3 & 1,39 & 1,46 & 0,000 \\
+\texttt{solde\_DAV\_moyen} & quantiles & 5 & 1,35 & 1,20 & 0,000 \\
+\texttt{CRTAD\_AG\_NBJDE\_BB} & arbre & 4 & 1,24 & 1,29 & 0,000 \\
+\texttt{TX\_UTIL\_DAV} & quantiles & 3 & 1,11 & 1,20 & 0,001 \\
+\texttt{ARR\_TENDANCE} & modalités brutes & 3 & 1,05 & 0,95 & 0,000 \\
+\texttt{CRTAE\_AG\_SLDEPA} & XGBoost & 4 & 0,99 & 1,01 & 0,000 \\
+\texttt{NBJ\_ARR\_MAX\_12M} & XGBoost & 3 & 0,92 & 0,76 & 0,000 \\
+\texttt{RATIO\_SOLDE\_MOYEN\_SUR\_EPARGNE} & quantiles & 3 & 0,72 & 0,79 & 0,000 \\
+\texttt{NBJ\_ARR\_MAX\_13\_48M} & arbre & 4 & 0,68 & 0,69 & 0,000 \\
+\texttt{NBJ\_ARR\_SS} & quantiles & 2 & 0,67 & 0,66 & 0,000 \\
+\texttt{bilan} & quantiles & 2 & 0,65 & 0,68 & 0,001 \\
+\texttt{CRTAD\_AG\_NBJDE\_BC} & quantiles & 3 & 0,56 & 0,55 & 0,000 \\
+\texttt{horsbilan} & XGBoost & 2 & 0,55 & 0,62 & 0,000 \\
+\texttt{anciennete\_jour\_sain\_M0} & XGBoost & 4 & 0,55 & 0,63 & 0,000 \\
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T4} & quantiles & 4 & 0,50 & 0,64 & 0,000 \\
+\texttt{ANCIENNETE\_modif} & XGBoost & 4 & 0,39 & 0,43 & 0,000 \\
+\texttt{SOLDE\_RATIO\_T\_vs\_HIST} & XGBoost & 3 & 0,35 & 0,40 & 0,000 \\
+\texttt{SOLDE\_VOLATILITE\_5T} & quantiles & 4 & 0,35 & 0,24 & 0,000 \\
+\texttt{PART\_EPARGNE\_DANS\_AVOIRS} & arbre & 3 & 0,34 & 0,39 & 0,000 \\
+\texttt{CRTAD\_AG\_MVTAFF\_IND\_0010} & XGBoost & 3 & 0,33 & 0,29 & 0,005 \\
+\texttt{Dfo\_max\_Mm4\_Mm36} & modalités brutes & 2 & 0,32 & 0,33 & 0,000 \\
+\texttt{RATIO\_ECR} & quantiles & 4 & 0,30 & 0,34 & 0,011 \\
+\texttt{CAUSE\_SAIN\_M0} & modalités brutes & 2 & 0,30 & 0,32 & 0,000 \\
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T1} & quantiles & 4 & 0,29 & 0,37 & 0,001 \\
+\texttt{SOLDE\_PENTE\_4T} & XGBoost & 3 & 0,27 & 0,23 & 0,003 \\
+\texttt{CODITDBDF\_PAR} & modalités brutes & 2 & 0,23 & 0,18 & 0,000 \\
+\texttt{segment} & modalités brutes & 2 & 0,17 & 0,17 & 0,000 \\
+\texttt{CRTAD\_IND\_0042} & quantiles & 2 & 0,15 & 0,16 & 0,005 \\
+\texttt{CRTPI\_IND\_0036} & quantiles & 2 & 0,10 & 0,08 & 0,000 \\
+\texttt{nb\_CB\_diff} & modalités brutes & 2 & 0,08 & 0,06 & 0,000 \\
+\texttt{Dfo\_max\_Mm37\_Mm48} & modalités brutes & 2 & 0,07 & 0,11 & 0,000 \\
+\texttt{CRTAD\_IND\_0205} & quantiles & 2 & 0,05 & 0,06 & 0,000 \\
+\texttt{nb\_credit\_perso} & modalités brutes & 2 & 0,05 & 0,03 & 0,000 \\
+\end{longtable}
+\endgroup
+
+\section{Estimation des modèles : détail par segment}\label{ann:modeles}
+
+Cette annexe détaille, pour chaque modèle, les coefficients de la régression logistique finale estimée sur tout l'apprentissage (erreurs standard groupées par client), les tests par variable et la courbe de parcimonie (section~\ref{sec:modele}). La modalité de référence de chaque variable est sa classe la moins risquée : elle n'a pas de coefficient. Les modalités notées G1, G2, G3 sont les groupes de modalités qualitatives formés à la discrétisation, G1 étant le moins risqué.
+
+\subsection{Regroupements de modalités}
+
+Les regroupements ci-dessous ont été faits automatiquement : au socle, après le stepwise par ordre de liaison ; dans la variante retenue, après l'enrichissement guidé ou le découpage fin. Une variable dont toutes les modalités fusionnent sort du modèle.
+
+\begingroup\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{lllrl}
+\caption{Regroupements de modalités opérés lors de la sélection}\label{tab:ann_regroupements}\\
+\toprule
+\textbf{Variable} & \textbf{Modalité} & \textbf{Fusionnée avec} & \textbf{$p$-value} & \textbf{Étape} \\
+\endfirsthead
+\toprule
+\textbf{Variable} & \textbf{Modalité} & \textbf{Fusionnée avec} & \textbf{$p$-value} & \textbf{Étape} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\midrule
+\multicolumn{5}{l}{\textbf{\SA}} \\
+\texttt{ENCOURS\_PAR} & $]56\,000\,;\,670\,000]$ & $]670\,000\,;\,+\infty[$ & 0,809 & socle \\
+\texttt{solde\_DAV\_moyen} & $]770\,;\,3\,900]$ & $]3\,900\,;\,+\infty[$ & 0,097 & socle \\
+\midrule
+\multicolumn{5}{l}{\textbf{\SB}} \\
+\texttt{ARR\_GDT} & $]0\,;\,29]$ & $]-\infty\,;\,0]$ & 0,957 & socle \\
+\texttt{TX\_UTIL\_DAV} & $]1\,;\,3{,}7]$ & $]-\infty\,;\,1]$ & 0,376 & socle \\
+\texttt{solde\_crediteur} & $]5\,500\,;\,30\,000]$ & $]30\,000\,;\,+\infty[$ & 0,114 & socle \\
+\texttt{solde\_crediteur} & $]1\,600\,;\,5\,500]$ & $]5\,500\,;\,+\infty[$ & 0,081 & socle \\
+\texttt{RATIO\_ECR} & $]0{,}5\,;\,0{,}99]$ & $]-\infty\,;\,0{,}5]$ & 0,067 & variante retenue \\
+\midrule
+\multicolumn{5}{l}{\textbf{\SM}} \\
+\texttt{solde\_DAV\_moyen} & $]13\,;\,820]$ & $]820\,;\,+\infty[$ & 0,540 & socle \\
+\texttt{SOLDE\_RATIO\_T\_vs\_HIST\_min} & $]0{,}2\,;\,0{,}57]$ & $]0{,}57\,;\,+\infty[$ & 0,508 & socle \\
+\texttt{CRTAD\_IND\_0038\_max} & $]41\,000\,;\,210\,000]$ & $]210\,000\,;\,+\infty[$ & 0,453 & socle \\
+\texttt{CRTAD\_IND\_0038\_max} & $]-\infty\,;\,41\,000]$ & $]41\,000\,;\,+\infty[$ & 0,457 & socle \\
+\texttt{CRTAD\_AG\_NBJDE\_BA} & $]6{,}5\,;\,65]$ & $]-\infty\,;\,6{,}5]$ & 0,227 & socle \\
+\texttt{CRTAD\_AG\_NBJDE\_BA} & $]65\,;\,230]$ & $]-\infty\,;\,65]$ & 0,493 & socle \\
+\texttt{CRTAD\_AG\_NBJDE\_BA} & $]230\,;\,+\infty[$ & $]-\infty\,;\,230]$ & 0,699 & socle \\
+\texttt{CRTAD\_AG\_MVTAFF\_IND\_0010\_min} & $]190\,000\,;\,420\,000]$ & $]420\,000\,;\,+\infty[$ & 0,124 & socle \\
+\texttt{CRTAD\_AG\_MVTAFF\_IND\_0010\_min} & $]-\infty\,;\,190\,000]$ & $]190\,000\,;\,+\infty[$ & 0,133 & socle \\
+\texttt{SOLDE\_RATIO\_T\_vs\_HIST\_min} & $]-\infty\,;\,0{,}2]$ & $]0{,}2\,;\,+\infty[$ & 0,087 & socle \\
+\texttt{Dfo\_max\_Mm4\_Mm36} & $]0\,;\,+\infty[$ & $]-\infty\,;\,0]$ & 0,908 & variante retenue \\
+\texttt{solde\_DAV\_moyen} & $]-\infty\,;\,13]$ & $]13\,;\,+\infty[$ & 0,783 & variante retenue \\
+\texttt{NBJ\_ARR\_MAX\_12M} & $]2{,}5\,;\,20]$ & $]-\infty\,;\,2{,}5]$ & 0,155 & variante retenue \\
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T1\_min} & $]-0{,}62\,;\,-0{,}28]$ & $]-0{,}28\,;\,+\infty[$ & 0,120 & variante retenue \\
+\midrule
+\multicolumn{5}{l}{\textbf{\SU}} \\
+\texttt{CRTAE\_AG\_SLDEPA} & $]52\,000\,;\,740\,000]$ & $]740\,000\,;\,+\infty[$ & 0,845 & socle \\
+\texttt{ANCIENNETE\_modif} & $]170\,;\,390]$ & $]390\,;\,+\infty[$ & 0,177 & socle \\
+\texttt{TX\_UTIL\_DAV} & $]2{,}1\,;\,12]$ & $]-\infty\,;\,2{,}1]$ & 0,189 & variante retenue \\
+\end{longtable}
+\endgroup
+
+\subsection{Modèle \SA}
+
+\begingroup\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{lrrrr}
+\caption{Coefficients et odds ratios du modèle \SA}\label{tab:ann_coef_SA}\\
+\toprule
+\textbf{Terme} & \textbf{Coefficient} & \textbf{$p$-value} & \textbf{Odds ratio} & \textbf{IC 95\,\%} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Terme} & \textbf{Coefficient} & \textbf{$p$-value} & \textbf{Odds ratio} & \textbf{IC 95\,\%} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+constante & $-$8,045 & $< 10^{-167}$ & --- & --- \\
+\texttt{MINSOLDE\_PAR} = $]-330\,;\,63\,000]$ & 0,845 & $< 10^{-4}$ & 2,33 & [1,53\,;\,3,55] \\
+\texttt{MINSOLDE\_PAR} = $]-\infty\,;\,-330]$ & 0,852 & 0,0044 & 2,34 & [1,30\,;\,4,21] \\
+\texttt{anciennete\_jour\_sain\_M0} = $]390\,;\,1\,100]$ & 0,369 & 0,0276 & 1,45 & [1,04\,;\,2,01] \\
+\texttt{anciennete\_jour\_sain\_M0} = $]-\infty\,;\,390]$ & 1,166 & $< 10^{-10}$ & 3,21 & [2,28\,;\,4,52] \\
+\texttt{ENCOURS\_PAR} = $]-\infty\,;\,56\,000]$ & 0,905 & $< 10^{-6}$ & 2,47 & [1,76\,;\,3,46] \\
+\texttt{CAUSE\_SAIN\_M0} = G2 & 1,636 & $< 10^{-22}$ & 5,14 & [3,73\,;\,7,08] \\
+\texttt{solde\_DAV\_moyen} = $]-\infty\,;\,770]$ & 0,587 & 0,0002 & 1,80 & [1,32\,;\,2,45] \\
+\texttt{CODITDBDF\_PAR} = G2 & 1,146 & $< 10^{-4}$ & 3,14 & [1,84\,;\,5,37] \\
+\texttt{TX\_UTIL\_DAV} = $]0\,;\,+\infty[$ & 0,439 & 0,0042 & 1,55 & [1,15\,;\,2,09] \\
+\texttt{RATIO\_ECR} = $]-\infty\,;\,0{,}95]$ & 0,784 & 0,0002 & 2,19 & [1,45\,;\,3,30] \\
+\texttt{RATIO\_ECR} = $]0{,}95\,;\,+\infty[$ & 0,818 & 0,0008 & 2,27 & [1,41\,;\,3,65] \\
+\end{longtable}
+\endgroup
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Tests par variable du modèle \SA}
+\label{tab:ann_tests_SA}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+\textbf{Variable} & \textbf{Classes} & \textbf{ddl} & \textbf{LR} & \textbf{$p$ (LR)} & \textbf{Wald} & \textbf{$p$ (Wald)} & \textbf{VIF max} & \textbf{PSI max} \\
+\midrule
+\texttt{CAUSE\_SAIN\_M0} & 2 & 1 & 87,6 & $< 10^{-20}$ & 100,3 & $< 10^{-22}$ & 1,03 & 0,0004 \\
+\texttt{anciennete\_jour\_sain\_M0} & 3 & 2 & 57,7 & $< 10^{-12}$ & 44,8 & $< 10^{-9}$ & 1,30 & 0,0005 \\
+\texttt{ENCOURS\_PAR} & 2 & 1 & 33,0 & $< 10^{-8}$ & 27,7 & $< 10^{-6}$ & 1,18 & 0,0003 \\
+\texttt{RATIO\_ECR} & 3 & 2 & 19,2 & $< 10^{-4}$ & 14,8 & 0,0006 & 2,06 & 0,0079 \\
+\texttt{CODITDBDF\_PAR} & 2 & 1 & 19,1 & $< 10^{-4}$ & 17,6 & $< 10^{-4}$ & 1,02 & 0,0001 \\
+\texttt{MINSOLDE\_PAR} & 3 & 2 & 17,5 & 0,0002 & 15,5 & 0,0004 & 2,02 & 0,0003 \\
+\texttt{solde\_DAV\_moyen} & 2 & 1 & 14,7 & 0,0001 & 13,8 & 0,0002 & 1,81 & 0,0000 \\
+\texttt{TX\_UTIL\_DAV} & 2 & 1 & 8,5 & 0,0036 & 8,2 & 0,0042 & 1,05 & 0,0009 \\
+\bottomrule
+\end{tabular}
+\note{LR : rapport de vraisemblance entre le modèle complet et le modèle sans la variable ; Wald : test robuste, erreurs groupées par client ; VIF max : le plus élevé des VIF des indicatrices de la variable ; PSI max : maximum mensuel.}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Courbe de parcimonie du modèle \SA (variables ajoutées dans l'ordre d'importance du XGBoost)}
+\label{tab:ann_parcimonie_SA}
+\begin{tabular}{rlrrrrr}
+\toprule
+\textbf{Rang} & \textbf{Variable ajoutée} & \textbf{Indicatrices} & \textbf{Gini app.} & \textbf{Gini test} & \textbf{Gain (pts)} & \textbf{KS test} \\
+\midrule
+1 & \texttt{solde\_DAV\_moyen} & 1 & 0,276 & 0,204 & --- & 0,204 \\
+2 & \texttt{CODITDBDF\_PAR} & 2 & 0,319 & 0,254 & $+$5,0 & 0,210 \\
+3 & \texttt{MINSOLDE\_PAR} & 4 & 0,444 & 0,488 & $+$23,3 & 0,391 \\
+4 & \texttt{CAUSE\_SAIN\_M0} & 5 & 0,533 & 0,600 & $+$11,2 & 0,408 \\
+5 & \texttt{ENCOURS\_PAR} & 6 & 0,586 & 0,642 & $+$4,2 & 0,511 \\
+6 & \texttt{RATIO\_ECR} & 8 & 0,618 & 0,687 & $+$4,5 & 0,557 \\
+7 & \texttt{anciennete\_jour\_sain\_M0} & 10 & 0,638 & 0,720 & $+$3,3 & 0,572 \\
+8 & \texttt{TX\_UTIL\_DAV} & 11 & 0,644 & 0,736 & $+$1,6 & 0,608 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Modèle \SB}
+
+\begingroup\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{lrrrr}
+\caption{Coefficients et odds ratios du modèle \SB}\label{tab:ann_coef_SB}\\
+\toprule
+\textbf{Terme} & \textbf{Coefficient} & \textbf{$p$-value} & \textbf{Odds ratio} & \textbf{IC 95\,\%} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Terme} & \textbf{Coefficient} & \textbf{$p$-value} & \textbf{Odds ratio} & \textbf{IC 95\,\%} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+constante & $-$8,283 & $< 10^{-300}$ & --- & --- \\
+\texttt{solde\_crediteur} = $]0\,;\,1\,600]$ & 0,310 & 0,0022 & 1,36 & [1,12\,;\,1,66] \\
+\texttt{solde\_crediteur} = $]-\infty\,;\,0]$ & 0,796 & $< 10^{-14}$ & 2,22 & [1,82\,;\,2,70] \\
+\texttt{TX\_UTIL\_DAV} = $]3{,}7\,;\,19]$ & 0,262 & 0,0305 & 1,30 & [1,02\,;\,1,65] \\
+\texttt{TX\_UTIL\_DAV} = $]19\,;\,+\infty[$ & 0,767 & $< 10^{-9}$ & 2,15 & [1,69\,;\,2,75] \\
+\texttt{ARR\_GDT} = $]29\,;\,+\infty[$ & 1,285 & $< 10^{-64}$ & 3,61 & [3,12\,;\,4,19] \\
+\texttt{MINSOLDE\_PAR} = $]2\,700\,;\,37\,000]$ & 0,850 & $< 10^{-5}$ & 2,34 & [1,66\,;\,3,29] \\
+\texttt{MINSOLDE\_PAR} = $]-\infty\,;\,2\,700]$ & 0,948 & $< 10^{-7}$ & 2,58 & [1,85\,;\,3,59] \\
+\texttt{CRTAE\_AG\_SLDEPA} = $]55\,000\,;\,160\,000]$ & 0,491 & 0,0462 & 1,63 & [1,01\,;\,2,65] \\
+\texttt{CRTAE\_AG\_SLDEPA} = $]5\,000\,;\,55\,000]$ & 0,851 & $< 10^{-5}$ & 2,34 & [1,63\,;\,3,36] \\
+\texttt{CRTAE\_AG\_SLDEPA} = $]-\infty\,;\,5\,000]$ & 1,053 & $< 10^{-9}$ & 2,87 & [2,08\,;\,3,95] \\
+\texttt{ARR\_TENDANCE} = G2 & 0,269 & 0,0156 & 1,31 & [1,05\,;\,1,63] \\
+\texttt{ARR\_TENDANCE} = G3 & 0,876 & $< 10^{-21}$ & 2,40 & [2,01\,;\,2,87] \\
+\texttt{anciennete\_jour\_sain\_M0} = $]1\,500\,;\,3\,800]$ & 0,368 & $< 10^{-4}$ & 1,44 & [1,21\,;\,1,73] \\
+\texttt{anciennete\_jour\_sain\_M0} = $]530\,;\,1\,500]$ & 0,467 & $< 10^{-5}$ & 1,59 & [1,32\,;\,1,93] \\
+\texttt{anciennete\_jour\_sain\_M0} = $]-\infty\,;\,530]$ & 0,811 & $< 10^{-13}$ & 2,25 & [1,83\,;\,2,77] \\
+\texttt{CODITDBDF\_PAR} = G2 & 1,162 & $< 10^{-14}$ & 3,20 & [2,39\,;\,4,27] \\
+\texttt{bilan} = $]0\,;\,+\infty[$ & 0,982 & $< 10^{-7}$ & 2,67 & [1,88\,;\,3,79] \\
+\texttt{RATIO\_ECR} = $]0{,}99\,;\,+\infty[$ & 0,573 & $< 10^{-11}$ & 1,77 & [1,51\,;\,2,09] \\
+\texttt{NBJ\_ARR\_MAX\_13\_48M} = $]24\,;\,110]$ & 0,491 & $< 10^{-5}$ & 1,63 & [1,34\,;\,2,00] \\
+\texttt{NBJ\_ARR\_MAX\_13\_48M} = $]110\,;\,+\infty[$ & 0,520 & 0,0018 & 1,68 & [1,21\,;\,2,33] \\
+\end{longtable}
+\endgroup
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Tests par variable du modèle \SB}
+\label{tab:ann_tests_SB}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+\textbf{Variable} & \textbf{Classes} & \textbf{ddl} & \textbf{LR} & \textbf{$p$ (LR)} & \textbf{Wald} & \textbf{$p$ (Wald)} & \textbf{VIF max} & \textbf{PSI max} \\
+\midrule
+\texttt{ARR\_GDT} & 2 & 1 & 304,1 & $< 10^{-67}$ & 291,6 & $< 10^{-64}$ & 1,26 & 0,0001 \\
+\texttt{ARR\_TENDANCE} & 3 & 2 & 111,2 & $< 10^{-24}$ & 103,4 & $< 10^{-22}$ & 1,40 & 0,0004 \\
+\texttt{solde\_crediteur} & 3 & 2 & 70,8 & $< 10^{-15}$ & 65,0 & $< 10^{-14}$ & 1,62 & 0,0000 \\
+\texttt{CODITDBDF\_PAR} & 2 & 1 & 64,2 & $< 10^{-14}$ & 61,4 & $< 10^{-14}$ & 1,03 & 0,0004 \\
+\texttt{anciennete\_jour\_sain\_M0} & 4 & 3 & 64,2 & $< 10^{-13}$ & 59,4 & $< 10^{-12}$ & 1,25 & 0,0002 \\
+\texttt{CRTAE\_AG\_SLDEPA} & 4 & 3 & 55,3 & $< 10^{-11}$ & 47,5 & $< 10^{-9}$ & 1,55 & 0,0002 \\
+\texttt{TX\_UTIL\_DAV} & 3 & 2 & 55,2 & $< 10^{-11}$ & 53,1 & $< 10^{-11}$ & 1,64 & 0,0019 \\
+\texttt{RATIO\_ECR} & 2 & 1 & 48,4 & $< 10^{-11}$ & 46,9 & $< 10^{-11}$ & 1,18 & 0,0018 \\
+\texttt{MINSOLDE\_PAR} & 3 & 2 & 36,9 & $< 10^{-7}$ & 32,1 & $< 10^{-6}$ & 2,20 & 0,0002 \\
+\texttt{bilan} & 2 & 1 & 35,8 & $< 10^{-8}$ & 30,1 & $< 10^{-7}$ & 1,40 & 0,0019 \\
+\texttt{NBJ\_ARR\_MAX\_13\_48M} & 3 & 2 & 29,5 & $< 10^{-6}$ & 28,2 & $< 10^{-6}$ & 1,19 & 0,0000 \\
+\bottomrule
+\end{tabular}
+\note{LR : rapport de vraisemblance entre le modèle complet et le modèle sans la variable ; Wald : test robuste, erreurs groupées par client ; VIF max : le plus élevé des VIF des indicatrices de la variable ; PSI max : maximum mensuel.}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Courbe de parcimonie du modèle \SB (variables ajoutées dans l'ordre d'importance du XGBoost)}
+\label{tab:ann_parcimonie_SB}
+\begin{tabular}{rlrrrrr}
+\toprule
+\textbf{Rang} & \textbf{Variable ajoutée} & \textbf{Indicatrices} & \textbf{Gini app.} & \textbf{Gini test} & \textbf{Gain (pts)} & \textbf{KS test} \\
+\midrule
+1 & \texttt{ARR\_GDT} & 1 & 0,465 & 0,519 & --- & 0,519 \\
+2 & \texttt{anciennete\_jour\_sain\_M0} & 4 & 0,629 & 0,660 & $+$14,0 & 0,567 \\
+3 & \texttt{CRTAE\_AG\_SLDEPA} & 7 & 0,737 & 0,745 & $+$8,5 & 0,598 \\
+4 & \texttt{bilan} & 8 & 0,784 & 0,789 & $+$4,4 & 0,627 \\
+5 & \texttt{RATIO\_ECR} & 9 & 0,791 & 0,795 & $+$0,6 & 0,645 \\
+6 & \texttt{NBJ\_ARR\_MAX\_13\_48M} & 11 & 0,803 & 0,800 & $+$0,5 & 0,653 \\
+7 & \texttt{TX\_UTIL\_DAV} & 13 & 0,826 & 0,818 & $+$1,8 & 0,689 \\
+8 & \texttt{CODITDBDF\_PAR} & 14 & 0,831 & 0,820 & $+$0,2 & 0,689 \\
+9 & \texttt{solde\_crediteur} & 16 & 0,833 & 0,822 & $+$0,2 & 0,699 \\
+10 & \texttt{MINSOLDE\_PAR} & 18 & 0,839 & 0,827 & $+$0,5 & 0,705 \\
+11 & \texttt{ARR\_TENDANCE} & 20 & 0,844 & 0,831 & $+$0,4 & 0,707 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Modèle \SM}
+
+\begingroup\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{lrrrr}
+\caption{Coefficients et odds ratios du modèle \SM}\label{tab:ann_coef_SM}\\
+\toprule
+\textbf{Terme} & \textbf{Coefficient} & \textbf{$p$-value} & \textbf{Odds ratio} & \textbf{IC 95\,\%} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Terme} & \textbf{Coefficient} & \textbf{$p$-value} & \textbf{Odds ratio} & \textbf{IC 95\,\%} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+constante & $-$8,566 & $< 10^{-135}$ & --- & --- \\
+\texttt{CRTAD\_IND\_0015\_max} = $]0\,;\,21]$ & 0,681 & 0,0050 & 1,98 & [1,23\,;\,3,18] \\
+\texttt{CRTAD\_IND\_0015\_max} = $]21\,;\,+\infty[$ & 0,972 & 0,0004 & 2,64 & [1,54\,;\,4,53] \\
+\texttt{ENCOURS\_PAR\_max} = $]-\infty\,;\,60\,000]$ & 1,065 & $< 10^{-8}$ & 2,90 & [2,06\,;\,4,09] \\
+\texttt{NBJ\_ARR\_MAX\_12M} = $]20\,;\,+\infty[$ & 1,058 & $< 10^{-4}$ & 2,88 & [1,80\,;\,4,61] \\
+\texttt{anciennete\_jour\_sain\_M0} = $]-\infty\,;\,1\,900]$ & 0,374 & 0,0177 & 1,45 & [1,07\,;\,1,98] \\
+\texttt{RATIO\_ECR\_max} = $]0{,}27\,;\,+\infty[$ & 0,418 & 0,0098 & 1,52 & [1,11\,;\,2,09] \\
+\texttt{TX\_UTIL\_DAV} = $]22\,;\,+\infty[$ & 0,567 & 0,0035 & 1,76 & [1,21\,;\,2,58] \\
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T4\_min} = $]-\infty\,;\,-0{,}75]$ & 0,380 & 0,0303 & 1,46 & [1,04\,;\,2,06] \\
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T1\_min} = $]-\infty\,;\,-0{,}62]$ & 0,443 & 0,0133 & 1,56 & [1,10\,;\,2,21] \\
+\texttt{ARR\_GDT} = $]0\,;\,+\infty[$ & 0,837 & $< 10^{-4}$ & 2,31 & [1,57\,;\,3,41] \\
+\texttt{MINSOLDE\_PAR\_min} = $]13\,000\,;\,51\,000]$ & 1,350 & 0,0008 & 3,86 & [1,75\,;\,8,49] \\
+\texttt{MINSOLDE\_PAR\_min} = $]-170\,;\,13\,000]$ & 1,489 & 0,0001 & 4,43 & [2,09\,;\,9,41] \\
+\texttt{MINSOLDE\_PAR\_min} = $]-\infty\,;\,-170]$ & 1,950 & $< 10^{-6}$ & 7,03 & [3,30\,;\,14,98] \\
+\texttt{CAUSE\_SAIN\_M0} = G2 & 1,424 & $< 10^{-9}$ & 4,15 & [2,66\,;\,6,49] \\
+\end{longtable}
+\endgroup
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Tests par variable du modèle \SM}
+\label{tab:ann_tests_SM}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+\textbf{Variable} & \textbf{Classes} & \textbf{ddl} & \textbf{LR} & \textbf{$p$ (LR)} & \textbf{Wald} & \textbf{$p$ (Wald)} & \textbf{VIF max} & \textbf{PSI max} \\
+\midrule
+\texttt{ENCOURS\_PAR\_max} & 2 & 1 & 38,4 & $< 10^{-9}$ & 36,9 & $< 10^{-8}$ & 1,12 & 0,0001 \\
+\texttt{CAUSE\_SAIN\_M0} & 2 & 1 & 35,8 & $< 10^{-8}$ & 39,0 & $< 10^{-9}$ & 1,04 & 0,0002 \\
+\texttt{MINSOLDE\_PAR\_min} & 4 & 3 & 33,3 & $< 10^{-6}$ & 26,0 & $< 10^{-5}$ & 1,97 & 0,0002 \\
+\texttt{ARR\_GDT} & 2 & 1 & 19,7 & $< 10^{-5}$ & 17,8 & $< 10^{-4}$ & 1,17 & 0,0004 \\
+\texttt{NBJ\_ARR\_MAX\_12M} & 2 & 1 & 18,2 & $< 10^{-4}$ & 19,4 & $< 10^{-4}$ & 1,06 & 0,0000 \\
+\texttt{CRTAD\_IND\_0015\_max} & 3 & 2 & 14,8 & 0,0006 & 12,8 & 0,0017 & 1,80 & 0,0020 \\
+\texttt{TX\_UTIL\_DAV} & 2 & 1 & 9,9 & 0,0017 & 8,5 & 0,0035 & 1,07 & 0,0013 \\
+\texttt{RATIO\_ECR\_max} & 2 & 1 & 7,2 & 0,0075 & 6,7 & 0,0098 & 1,10 & 0,0387 \\
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T1\_min} & 2 & 1 & 6,6 & 0,0101 & 6,1 & 0,0133 & 1,23 & 0,0004 \\
+\texttt{anciennete\_jour\_sain\_M0} & 2 & 1 & 5,7 & 0,0174 & 5,6 & 0,0177 & 1,08 & 0,0002 \\
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T4\_min} & 2 & 1 & 5,0 & 0,0257 & 4,7 & 0,0303 & 1,34 & 0,0004 \\
+\bottomrule
+\end{tabular}
+\note{LR : rapport de vraisemblance entre le modèle complet et le modèle sans la variable ; Wald : test robuste, erreurs groupées par client ; VIF max : le plus élevé des VIF des indicatrices de la variable ; PSI max : maximum mensuel.}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Courbe de parcimonie du modèle \SM (variables ajoutées dans l'ordre d'importance du XGBoost)}
+\label{tab:ann_parcimonie_SM}
+\begin{tabular}{rlrrrrr}
+\toprule
+\textbf{Rang} & \textbf{Variable ajoutée} & \textbf{Indicatrices} & \textbf{Gini app.} & \textbf{Gini test} & \textbf{Gain (pts)} & \textbf{KS test} \\
+\midrule
+1 & \texttt{ARR\_GDT} & 1 & 0,340 & 0,298 & --- & 0,298 \\
+2 & \texttt{MINSOLDE\_PAR\_min} & 4 & 0,746 & 0,689 & $+$39,1 & 0,563 \\
+3 & \texttt{CAUSE\_SAIN\_M0} & 5 & 0,771 & 0,733 & $+$4,4 & 0,607 \\
+4 & \texttt{CRTAD\_IND\_0015\_max} & 7 & 0,797 & 0,757 & $+$2,4 & 0,660 \\
+5 & \texttt{TX\_UTIL\_DAV} & 8 & 0,805 & 0,770 & $+$1,3 & 0,659 \\
+6 & \texttt{ENCOURS\_PAR\_max} & 9 & 0,815 & 0,820 & $+$4,9 & 0,722 \\
+7 & \texttt{SOLDE\_EVOLUTION\_T\_vs\_T4\_min} & 10 & 0,821 & 0,821 & $+$0,2 & 0,720 \\
+8 & \texttt{anciennete\_jour\_sain\_M0} & 11 & 0,820 & 0,833 & $+$1,1 & 0,736 \\
+9 & \texttt{RATIO\_ECR\_max} & 12 & 0,825 & 0,837 & $+$0,5 & 0,750 \\
+10 & \texttt{SOLDE\_EVOLUTION\_T\_vs\_T1\_min} & 13 & 0,828 & 0,838 & $+$0,1 & 0,743 \\
+11 & \texttt{NBJ\_ARR\_MAX\_12M} & 14 & 0,830 & 0,840 & $+$0,2 & 0,743 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Modèle \SU}
+
+\begingroup\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{lrrrr}
+\caption{Coefficients et odds ratios du modèle \SU}\label{tab:ann_coef_SU}\\
+\toprule
+\textbf{Terme} & \textbf{Coefficient} & \textbf{$p$-value} & \textbf{Odds ratio} & \textbf{IC 95\,\%} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Terme} & \textbf{Coefficient} & \textbf{$p$-value} & \textbf{Odds ratio} & \textbf{IC 95\,\%} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+constante & $-$8,677 & $< 10^{-300}$ & --- & --- \\
+\texttt{TX\_UTIL\_DAV} = $]12\,;\,+\infty[$ & 0,527 & $< 10^{-11}$ & 1,69 & [1,46\,;\,1,96] \\
+\texttt{ARR\_TENDANCE} = G2 & 0,304 & 0,0004 & 1,36 & [1,15\,;\,1,61] \\
+\texttt{ARR\_TENDANCE} = G3 & 0,588 & $< 10^{-12}$ & 1,80 & [1,54\,;\,2,11] \\
+\texttt{horsbilan} = $]-\infty\,;\,199{,}98]$ & 0,593 & $< 10^{-13}$ & 1,81 & [1,55\,;\,2,11] \\
+\texttt{ANCIENNETE\_modif} = $]44\,;\,170]$ & 0,205 & 0,0013 & 1,23 & [1,08\,;\,1,39] \\
+\texttt{ANCIENNETE\_modif} = $]-\infty\,;\,44]$ & 0,447 & $< 10^{-8}$ & 1,56 & [1,35\,;\,1,81] \\
+\texttt{Dfo\_max\_Mm4\_Mm36} = $]0\,;\,+\infty[$ & 0,586 & $< 10^{-4}$ & 1,80 & [1,35\,;\,2,39] \\
+\texttt{CAUSE\_SAIN\_M0} = G2 & 0,833 & $< 10^{-9}$ & 2,30 & [1,79\,;\,2,97] \\
+\texttt{CODITDBDF\_PAR} = G2 & 1,212 & $< 10^{-23}$ & 3,36 & [2,65\,;\,4,25] \\
+\texttt{nb\_CB\_diff} = $]-\infty\,;\,0]$ & 0,648 & 0,0015 & 1,91 & [1,28\,;\,2,85] \\
+\texttt{RATIO\_ECR} = $]0{,}49\,;\,0{,}8]$ & 0,263 & 0,0172 & 1,30 & [1,05\,;\,1,62] \\
+\texttt{RATIO\_ECR} = $]0{,}8\,;\,+\infty[$ & 0,644 & $< 10^{-22}$ & 1,90 & [1,68\,;\,2,16] \\
+\texttt{ARR\_GDT} = $]0{,}25\,;\,44]$ & 0,194 & 0,0437 & 1,21 & [1,01\,;\,1,47] \\
+\texttt{ARR\_GDT} = $]44\,;\,+\infty[$ & 1,569 & $< 10^{-88}$ & 4,80 & [4,12\,;\,5,60] \\
+\texttt{CRTAE\_AG\_SLDEPA} = $]20\,000\,;\,110\,000]$ & 0,531 & 0,0004 & 1,70 & [1,26\,;\,2,29] \\
+\texttt{CRTAE\_AG\_SLDEPA} = $]-\infty\,;\,20\,000]$ & 0,961 & $< 10^{-18}$ & 2,61 & [2,11\,;\,3,23] \\
+\texttt{MINSOLDE\_PAR} = $]52\,000\,;\,80\,000]$ & 0,630 & 0,0026 & 1,88 & [1,25\,;\,2,83] \\
+\texttt{MINSOLDE\_PAR} = $]29\,000\,;\,52\,000]$ & 0,791 & $< 10^{-5}$ & 2,21 & [1,56\,;\,3,13] \\
+\texttt{MINSOLDE\_PAR} = $]-620\,;\,29\,000]$ & 1,046 & $< 10^{-14}$ & 2,85 & [2,19\,;\,3,70] \\
+\texttt{MINSOLDE\_PAR} = $]-\infty\,;\,-620]$ & 1,265 & $< 10^{-17}$ & 3,54 & [2,66\,;\,4,72] \\
+\texttt{CRTAD\_AG\_NBJDE\_BB} = $]4{,}8\,;\,82]$ & 0,624 & $< 10^{-11}$ & 1,87 & [1,57\,;\,2,22] \\
+\texttt{CRTAD\_AG\_NBJDE\_BB} = $]82\,;\,+\infty[$ & 0,910 & $< 10^{-15}$ & 2,48 & [1,99\,;\,3,10] \\
+\end{longtable}
+\endgroup
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Tests par variable du modèle \SU}
+\label{tab:ann_tests_SU}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+\textbf{Variable} & \textbf{Classes} & \textbf{ddl} & \textbf{LR} & \textbf{$p$ (LR)} & \textbf{Wald} & \textbf{$p$ (Wald)} & \textbf{VIF max} & \textbf{PSI max} \\
+\midrule
+\texttt{ARR\_GDT} & 3 & 2 & 474,3 & $< 10^{-102}$ & 450,3 & $< 10^{-97}$ & 1,21 & 0,0002 \\
+\texttt{CODITDBDF\_PAR} & 2 & 1 & 106,5 & $< 10^{-24}$ & 101,1 & $< 10^{-23}$ & 1,03 & 0,0000 \\
+\texttt{CRTAE\_AG\_SLDEPA} & 3 & 2 & 98,0 & $< 10^{-21}$ & 87,3 & $< 10^{-18}$ & 1,42 & 0,0001 \\
+\texttt{RATIO\_ECR} & 3 & 2 & 97,1 & $< 10^{-21}$ & 97,9 & $< 10^{-21}$ & 1,12 & 0,0099 \\
+\texttt{MINSOLDE\_PAR} & 5 & 4 & 96,1 & $< 10^{-19}$ & 78,7 & $< 10^{-15}$ & 2,18 & 0,0001 \\
+\texttt{CRTAD\_AG\_NBJDE\_BB} & 3 & 2 & 75,4 & $< 10^{-16}$ & 68,0 & $< 10^{-14}$ & 1,60 & 0,0002 \\
+\texttt{ARR\_TENDANCE} & 3 & 2 & 65,1 & $< 10^{-14}$ & 53,9 & $< 10^{-11}$ & 1,31 & 0,0002 \\
+\texttt{horsbilan} & 2 & 1 & 62,1 & $< 10^{-14}$ & 57,4 & $< 10^{-13}$ & 1,25 & 0,0001 \\
+\texttt{TX\_UTIL\_DAV} & 2 & 1 & 56,2 & $< 10^{-13}$ & 50,1 & $< 10^{-11}$ & 1,78 & 0,0011 \\
+\texttt{CAUSE\_SAIN\_M0} & 2 & 1 & 39,8 & $< 10^{-9}$ & 41,5 & $< 10^{-9}$ & 1,69 & 0,0000 \\
+\texttt{ANCIENNETE\_modif} & 3 & 2 & 36,0 & $< 10^{-7}$ & 35,5 & $< 10^{-7}$ & 1,23 & 0,0000 \\
+\texttt{Dfo\_max\_Mm4\_Mm36} & 2 & 1 & 18,0 & $< 10^{-4}$ & 16,4 & $< 10^{-4}$ & 1,72 & 0,0000 \\
+\texttt{nb\_CB\_diff} & 2 & 1 & 12,8 & 0,0003 & 10,1 & 0,0015 & 1,41 & 0,0000 \\
+\bottomrule
+\end{tabular}
+\note{LR : rapport de vraisemblance entre le modèle complet et le modèle sans la variable ; Wald : test robuste, erreurs groupées par client ; VIF max : le plus élevé des VIF des indicatrices de la variable ; PSI max : maximum mensuel.}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Courbe de parcimonie du modèle \SU (variables ajoutées dans l'ordre d'importance du XGBoost)}
+\label{tab:ann_parcimonie_SU}
+\begin{tabular}{rlrrrrr}
+\toprule
+\textbf{Rang} & \textbf{Variable ajoutée} & \textbf{Indicatrices} & \textbf{Gini app.} & \textbf{Gini test} & \textbf{Gain (pts)} & \textbf{KS test} \\
+\midrule
+1 & \texttt{ARR\_GDT} & 2 & 0,447 & 0,456 & --- & 0,446 \\
+2 & \texttt{CRTAE\_AG\_SLDEPA} & 4 & 0,641 & 0,652 & $+$19,7 & 0,448 \\
+3 & \texttt{MINSOLDE\_PAR} & 8 & 0,744 & 0,756 & $+$10,4 & 0,583 \\
+4 & \texttt{CRTAD\_AG\_NBJDE\_BB} & 10 & 0,757 & 0,771 & $+$1,5 & 0,609 \\
+5 & \texttt{horsbilan} & 11 & 0,775 & 0,791 & $+$2,0 & 0,628 \\
+6 & \texttt{CODITDBDF\_PAR} & 12 & 0,781 & 0,796 & $+$0,5 & 0,635 \\
+7 & \texttt{CAUSE\_SAIN\_M0} & 13 & 0,796 & 0,811 & $+$1,5 & 0,663 \\
+8 & \texttt{TX\_UTIL\_DAV} & 14 & 0,800 & 0,816 & $+$0,5 & 0,668 \\
+9 & \texttt{RATIO\_ECR} & 16 & 0,803 & 0,822 & $+$0,5 & 0,680 \\
+10 & \texttt{ARR\_TENDANCE} & 18 & 0,810 & 0,828 & $+$0,6 & 0,691 \\
+11 & \texttt{Dfo\_max\_Mm4\_Mm36} & 19 & 0,812 & 0,829 & $+$0,1 & 0,690 \\
+12 & \texttt{nb\_CB\_diff} & 20 & 0,813 & 0,829 & $+$0,0 & 0,692 \\
+13 & \texttt{ANCIENNETE\_modif} & 22 & 0,814 & 0,831 & $+$0,2 & 0,695 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Recherche de modélisation : variantes explorées}\label{ann:recherche}
+
+Le notebook 3a explore, pour chaque modèle, sept variantes de régression logistique et cinq modèles d'apprentissage automatique, avant que la méthode commune ne soit fixée (section~\ref{sec:modele}). Les Gini de validation sont ceux d'un modèle estimé sur 80\,\% de l'apprentissage ; le test n'a servi qu'à la lecture de ces tableaux, pas au choix du modèle final.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Variantes explorées pour le modèle \SA}
+\label{tab:ann_recherche_SA}
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Modèle} & \textbf{Var.} & \textbf{Gini app.} & \textbf{Gini valid.} & \textbf{Gini test} & \textbf{AUC-PR test} & \textbf{KS test} \\
+\midrule
+\multicolumn{7}{l}{\textit{Régressions logistiques}} \\
+L1 : stepwise par ordre de liaison & 8 & 0,645 & 0,524 & 0,736 & 0,055 & 0,611 \\
+L1b : L1 + regroupement & 8 & 0,644 & 0,541 & 0,735 & 0,056 & 0,608 \\
+L2 : L1b + croisements & 8 & 0,644 & 0,541 & 0,735 & 0,056 & 0,608 \\
+L3 : L1b + enrichissement guidé & 8 & 0,644 & 0,541 & 0,735 & 0,056 & 0,608 \\
+L4 : L3 + découpage fin & 8 & 0,644 & 0,541 & 0,735 & 0,055 & 0,608 \\
+L5 : L3 + découpage optbinning & 8 & 0,646 & 0,539 & 0,742 & 0,055 & 0,618 \\
+L6 : stepwise guidé depuis zéro & 9 & 0,652 & 0,548 & 0,759 & 0,051 & 0,641 \\
+\midrule
+\multicolumn{7}{l}{\textit{Apprentissage automatique (toutes les variables discrétisées disponibles)}} \\
+CatBoost brut & 22 & 0,746 & 0,604 & 0,793 & 0,167 & 0,651 \\
+XGBoost brut & 22 & 0,747 & 0,590 & 0,793 & 0,170 & 0,665 \\
+XGBoost WOE & 22 & 0,714 & 0,605 & 0,792 & 0,093 & 0,694 \\
+LightGBM brut & 22 & 0,878 & 0,583 & 0,779 & 0,176 & 0,666 \\
+XGBoost brut optimisé & 22 & 0,828 & 0,592 & 0,755 & 0,171 & 0,659 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+{\sloppy \textbf{Croisements testés en \SA :} 15 paires issues des interactions SHAP du XGBoost ; 11 ne produisent aucune cellule distincte du modèle sans interaction ; 4 sont écartés pour un autre motif : \texttt{MINSOLDE\_PAR} $\times$ \texttt{anciennete\_jour\_sain\_M0} (non estimable, colinéaire avec ses deux variables); \texttt{anciennete\_jour\_sain\_M0} $\times$ \texttt{RATIO\_ECR} (gain de Gini insuffisant, $-$0,13 point); \texttt{anciennete\_jour\_sain\_M0} $\times$ \texttt{CAUSE\_SAIN\_M0} (rend non monotones les coefficients de \texttt{MINSOLDE\_PAR}); \texttt{MINSOLDE\_PAR} $\times$ \texttt{CODITDBDF\_PAR} (rend non monotones les coefficients de \texttt{MINSOLDE\_PAR}, \texttt{RATIO\_ECR}).\par}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Importance par permutation du XGBoost sur la validation, modèle \SA (douze premières variables, pertes en points de Gini)}
+\label{tab:ann_perm_SA}
+\begin{tabular}{rlrrc}
+\toprule
+\textbf{Rang} & \textbf{Variable} & \textbf{Perte de Gini} & \textbf{Écart-type} & \textbf{Dans la grille} \\
+\midrule
+1 & \texttt{SOLDE\_EVOLUTION\_T\_vs\_T4} & 3,27 & 1,32 &  \\
+2 & \texttt{solde\_DAV\_moyen} & 2,96 & 1,72 & oui \\
+3 & \texttt{CODITDBDF\_PAR} & 1,88 & 0,37 & oui \\
+4 & \texttt{MINSOLDE\_PAR} & 1,69 & 1,50 & oui \\
+5 & \texttt{CAUSE\_SAIN\_M0} & 1,50 & 0,59 & oui \\
+6 & \texttt{Dfo\_max\_Mm4\_Mm36} & 1,48 & 0,59 &  \\
+7 & \texttt{SOLDE\_PENTE\_5T} & 1,39 & 1,26 &  \\
+8 & \texttt{CRTAD\_AG\_NBJDE\_BA} & 1,21 & 0,95 &  \\
+9 & \texttt{ENCOURS\_PAR} & 1,17 & 1,32 & oui \\
+10 & \texttt{SOLDE\_PENTE\_3T} & 1,15 & 1,14 &  \\
+11 & \texttt{SOLDE\_EVOLUTION\_T\_vs\_T1} & 1,03 & 0,58 &  \\
+12 & \texttt{ANCIENNETE\_modif} & 0,95 & 1,18 &  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Variantes explorées pour le modèle \SB}
+\label{tab:ann_recherche_SB}
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Modèle} & \textbf{Var.} & \textbf{Gini app.} & \textbf{Gini valid.} & \textbf{Gini test} & \textbf{AUC-PR test} & \textbf{KS test} \\
+\midrule
+\multicolumn{7}{l}{\textit{Régressions logistiques}} \\
+L1 : stepwise par ordre de liaison & 8 & 0,837 & 0,833 & 0,823 & 0,190 & 0,689 \\
+L1b : L1 + regroupement & 8 & 0,836 & 0,834 & 0,825 & 0,191 & 0,690 \\
+L2 : L1b + croisements & 8 & 0,836 & 0,834 & 0,825 & 0,191 & 0,690 \\
+L3 : L1b + enrichissement guidé & 11 & 0,844 & 0,839 & 0,831 & 0,187 & 0,707 \\
+L4 : L3 + découpage fin & 10 & 0,838 & 0,830 & 0,830 & 0,188 & 0,697 \\
+L5 : L3 + découpage optbinning & 11 & 0,845 & 0,839 & 0,830 & 0,181 & 0,705 \\
+L6 : stepwise guidé depuis zéro & 11 & 0,839 & 0,834 & 0,825 & 0,191 & 0,692 \\
+\midrule
+\multicolumn{7}{l}{\textit{Apprentissage automatique (toutes les variables discrétisées disponibles)}} \\
+LightGBM brut & 36 & 0,943 & 0,857 & 0,863 & 0,349 & 0,729 \\
+XGBoost brut optimisé & 36 & 0,908 & 0,860 & 0,862 & 0,339 & 0,732 \\
+XGBoost brut & 36 & 0,886 & 0,852 & 0,858 & 0,326 & 0,722 \\
+CatBoost brut & 36 & 0,893 & 0,844 & 0,857 & 0,344 & 0,729 \\
+XGBoost WOE & 36 & 0,876 & 0,849 & 0,851 & 0,290 & 0,709 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+{\sloppy \textbf{Croisements testés en \SB :} 15 paires issues des interactions SHAP du XGBoost ; 14 ne produisent aucune cellule distincte du modèle sans interaction ; 1 sont écartés pour un autre motif : \texttt{TX\_UTIL\_DAV} $\times$ \texttt{CRTAE\_AG\_SLDEPA} (non significatif, $p = 0{,}061$).\par}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Importance par permutation du XGBoost sur la validation, modèle \SB (douze premières variables, pertes en points de Gini)}
+\label{tab:ann_perm_SB}
+\begin{tabular}{rlrrc}
+\toprule
+\textbf{Rang} & \textbf{Variable} & \textbf{Perte de Gini} & \textbf{Écart-type} & \textbf{Dans la grille} \\
+\midrule
+1 & \texttt{ARR\_GDT} & 1,28 & 0,23 & oui \\
+2 & \texttt{anciennete\_jour\_sain\_M0} & 0,69 & 0,16 & oui \\
+3 & \texttt{CRTAE\_AG\_SLDEPA} & 0,58 & 0,27 & oui \\
+4 & \texttt{bilan} & 0,52 & 0,18 & oui \\
+5 & \texttt{engagement} & 0,40 & 0,12 &  \\
+6 & \texttt{CRTAD\_AG\_NBJDE\_BB} & 0,39 & 0,19 &  \\
+7 & \texttt{RATIO\_ECR} & 0,38 & 0,19 & oui \\
+8 & \texttt{horsbilan} & 0,34 & 0,20 &  \\
+9 & \texttt{NBJ\_ARR\_MAX\_13\_48M} & 0,30 & 0,22 & oui \\
+10 & \texttt{RATIO\_SOLDE\_MOYEN\_SUR\_EPARGNE} & 0,28 & 0,11 &  \\
+11 & \texttt{CRTAD\_IND\_0042} & 0,26 & 0,11 &  \\
+12 & \texttt{TX\_UTIL\_DAV} & 0,25 & 0,19 & oui \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Variantes explorées pour le modèle \SM}
+\label{tab:ann_recherche_SM}
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Modèle} & \textbf{Var.} & \textbf{Gini app.} & \textbf{Gini valid.} & \textbf{Gini test} & \textbf{AUC-PR test} & \textbf{KS test} \\
+\midrule
+\multicolumn{7}{l}{\textit{Régressions logistiques}} \\
+L1 : stepwise par ordre de liaison & 12 & 0,819 & 0,818 & 0,839 & 0,080 & 0,725 \\
+L1b : L1 + regroupement & 8 & 0,813 & 0,812 & 0,830 & 0,078 & 0,721 \\
+L2 : L1b + croisements & 9 & 0,816 & 0,815 & 0,825 & 0,076 & 0,712 \\
+L3 : L1b + enrichissement guidé & 11 & 0,827 & 0,840 & 0,841 & 0,107 & 0,747 \\
+L4 : L3 + découpage fin & 11 & 0,830 & 0,851 & 0,840 & 0,114 & 0,743 \\
+L5 : L3 + découpage optbinning & 11 & 0,826 & 0,842 & 0,838 & 0,101 & 0,718 \\
+L6 : stepwise guidé depuis zéro & 10 & 0,822 & 0,847 & 0,804 & 0,099 & 0,683 \\
+\midrule
+\multicolumn{7}{l}{\textit{Apprentissage automatique (toutes les variables discrétisées disponibles)}} \\
+XGBoost brut & 37 & 0,892 & 0,854 & 0,846 & 0,140 & 0,713 \\
+XGBoost WOE & 37 & 0,872 & 0,863 & 0,836 & 0,102 & 0,711 \\
+XGBoost brut optimisé & 37 & 0,896 & 0,862 & 0,832 & 0,120 & 0,710 \\
+LightGBM brut & 37 & 0,967 & 0,851 & 0,821 & 0,136 & 0,689 \\
+CatBoost brut & 37 & 0,825 & 0,838 & 0,774 & 0,059 & 0,611 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+{\sloppy \textbf{Croisements testés en \SM :} 15 paires issues des interactions SHAP du XGBoost ; 11 ne produisent aucune cellule distincte du modèle sans interaction ; 3 sont écartés pour un autre motif : \texttt{CRTAD\_IND\_0015\_max} $\times$ \texttt{ENCOURS\_PAR\_max} (gain de Gini insuffisant, $-$0,86 point); \texttt{MINSOLDE\_PAR\_min} $\times$ \texttt{CRTAD\_IND\_0015\_max} (non significatif, $p = 0{,}206$); \texttt{CRTAD\_IND\_0015\_max} $\times$ \texttt{solde\_DAV\_moyen} (gain de Gini insuffisant, $+$0,19 point). Un croisement est retenu dans la variante L2 : \texttt{MINSOLDE\_PAR\_min} $\times$ \texttt{ENCOURS\_PAR\_max} (gain de 0,29 point de Gini en validation).\par}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Importance par permutation du XGBoost sur la validation, modèle \SM (douze premières variables, pertes en points de Gini)}
+\label{tab:ann_perm_SM}
+\begin{tabular}{rlrrc}
+\toprule
+\textbf{Rang} & \textbf{Variable} & \textbf{Perte de Gini} & \textbf{Écart-type} & \textbf{Dans la grille} \\
+\midrule
+1 & \texttt{ARR\_GDT} & 2,58 & 0,29 & oui \\
+2 & \texttt{MINSOLDE\_PAR\_min} & 1,69 & 1,33 & oui \\
+3 & \texttt{CAUSE\_SAIN\_M0} & 1,10 & 0,16 & oui \\
+4 & \texttt{CRTAD\_IND\_0038\_max} & 1,10 & 0,79 &  \\
+5 & \texttt{CRTAD\_IND\_0015\_max} & 0,78 & 0,49 & oui \\
+6 & \texttt{TX\_UTIL\_DAV} & 0,67 & 0,22 & oui \\
+7 & \texttt{CRTAD\_AG\_NBJDE\_BA} & 0,62 & 0,95 &  \\
+8 & \texttt{solde\_DAV\_moyen} & 0,54 & 0,35 &  \\
+9 & \texttt{ENCOURS\_PAR\_max} & 0,36 & 0,64 & oui \\
+10 & \texttt{RATIO\_ECR\_min} & 0,31 & 0,23 &  \\
+11 & \texttt{SOLDE\_EVOLUTION\_T\_vs\_T4\_min} & 0,30 & 0,07 & oui \\
+12 & \texttt{anciennete\_jour\_sain\_M0} & 0,19 & 0,29 & oui \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Variantes explorées pour le modèle \SU}
+\label{tab:ann_recherche_SU}
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Modèle} & \textbf{Var.} & \textbf{Gini app.} & \textbf{Gini valid.} & \textbf{Gini test} & \textbf{AUC-PR test} & \textbf{KS test} \\
+\midrule
+\multicolumn{7}{l}{\textit{Régressions logistiques}} \\
+L1 : stepwise par ordre de liaison & 11 & 0,804 & 0,801 & 0,822 & 0,138 & 0,684 \\
+L1b : L1 + regroupement & 11 & 0,804 & 0,801 & 0,821 & 0,137 & 0,686 \\
+L2 : L1b + croisements & 12 & 0,806 & 0,803 & 0,822 & 0,141 & 0,686 \\
+L3 : L1b + enrichissement guidé & 13 & 0,813 & 0,810 & 0,829 & 0,151 & 0,694 \\
+L4 : L3 + découpage fin & 13 & 0,814 & 0,811 & 0,831 & 0,149 & 0,695 \\
+L5 : L3 + découpage optbinning & 13 & 0,811 & 0,806 & 0,825 & 0,119 & 0,696 \\
+L6 : stepwise guidé depuis zéro & 11 & 0,810 & 0,812 & 0,819 & 0,143 & 0,684 \\
+\midrule
+\multicolumn{7}{l}{\textit{Apprentissage automatique (toutes les variables discrétisées disponibles)}} \\
+LightGBM brut & 34 & 0,903 & 0,829 & 0,853 & 0,292 & 0,713 \\
+XGBoost brut optimisé & 34 & 0,880 & 0,826 & 0,853 & 0,283 & 0,712 \\
+XGBoost brut & 34 & 0,856 & 0,823 & 0,851 & 0,278 & 0,712 \\
+CatBoost brut & 34 & 0,875 & 0,821 & 0,847 & 0,293 & 0,702 \\
+XGBoost WOE & 34 & 0,837 & 0,817 & 0,842 & 0,220 & 0,703 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+{\sloppy \textbf{Croisements testés en \SU :} 15 paires issues des interactions SHAP du XGBoost ; 11 ne produisent aucune cellule distincte du modèle sans interaction ; 3 sont écartés pour un autre motif : \texttt{TX\_UTIL\_DAV} $\times$ \texttt{horsbilan} (gain de Gini insuffisant, $-$0,14 point); \texttt{MINSOLDE\_PAR} $\times$ \texttt{horsbilan} (gain de Gini insuffisant, $-$0,16 point); \texttt{TX\_UTIL\_DAV} $\times$ \texttt{CAUSE\_SAIN\_M0} (gain de Gini insuffisant, $-$0,11 point). Un croisement est retenu dans la variante L2 : \texttt{ARR\_GDT} $\times$ \texttt{ARR\_TENDANCE} (gain de 0,26 point de Gini en validation).\par}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Importance par permutation du XGBoost sur la validation, modèle \SU (douze premières variables, pertes en points de Gini)}
+\label{tab:ann_perm_SU}
+\begin{tabular}{rlrrc}
+\toprule
+\textbf{Rang} & \textbf{Variable} & \textbf{Perte de Gini} & \textbf{Écart-type} & \textbf{Dans la grille} \\
+\midrule
+1 & \texttt{ARR\_GDT} & 1,33 & 0,11 & oui \\
+2 & \texttt{CRTAE\_AG\_SLDEPA} & 1,30 & 0,26 & oui \\
+3 & \texttt{MINSOLDE\_PAR} & 1,24 & 0,32 & oui \\
+4 & \texttt{CRTAD\_AG\_NBJDE\_BB} & 1,07 & 0,21 & oui \\
+5 & \texttt{solde\_DAV\_moyen} & 0,97 & 0,22 &  \\
+6 & \texttt{horsbilan} & 0,93 & 0,15 & oui \\
+7 & \texttt{anciennete\_jour\_sain\_M0} & 0,70 & 0,21 &  \\
+8 & \texttt{CODITDBDF\_PAR} & 0,60 & 0,05 & oui \\
+9 & \texttt{CAUSE\_SAIN\_M0} & 0,46 & 0,11 & oui \\
+10 & \texttt{SOLDE\_PENTE\_4T} & 0,43 & 0,17 &  \\
+11 & \texttt{bilan} & 0,37 & 0,14 &  \\
+12 & \texttt{TX\_UTIL\_DAV} & 0,34 & 0,17 & oui \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\section{Dictionnaire des variables retenues}
+\section{Grilles de score complètes}
+\section{Tables de discrétisation (WOE / IV)}
+
+% notebooks 0 → 5 et modules utils/
+
+\end{document}
