@@ -788,6 +788,8 @@ Modalités brutes & 5 & 5 & 3 & 8 \\
 \end{tabular}
 \end{table}
 
+Utiliser un XGBoost pour placer des bornes ne fait pas de la grille un modèle d'apprentissage automatique. L'algorithme ne fait que proposer des points de coupure, comme l'arbre ou les quantiles ; chaque classe finale est ensuite soumise aux mêmes règles (effectif, écart de risque chaque mois, monotonie, stabilité, ordre sur le test), puis à la significativité de son coefficient dans la régression. La grille reste une régression logistique sur des classes dont chaque borne est lisible et justifiée.
+
 Le tableau~\ref{tab:woe_exemple} illustre le résultat sur le taux d'utilisation du découvert en \SB{} (\texttt{TX\_UTIL\_DAV}). L'arbre a été retenu : il donne quatre classes, contre cinq pour les quantiles et le XGBoost, pour une IV équivalente (1,81 contre 1,79). Le taux de défaut est multiplié par trois environ d'une classe à la suivante, de 0,20\,\% à 5,9\,\%, et l'ordre se retrouve sur le test. Le WOE, positif pour les classes moins risquées que la moyenne, décroît régulièrement.
 
 \begin{table}[H]
@@ -856,6 +858,8 @@ Les variables construites en section~\ref{sec:desc} tiennent leur rôle (tableau
 Chaque modèle est une \textbf{régression logistique} sur les variables discrétisées en section~\ref{sec:discretisation}. Chaque variable entre par des \textbf{indicatrices} de ses classes ; la classe la moins risquée sert de \textbf{référence}, si bien que tous les coefficients attendus sont positifs et croissent avec le risque. La sélection suit la même méthode pour les trois segments et pour le modèle unique ; elle ne s'appuie que sur l'apprentissage, le test restant réservé à la mesure de la performance.
 
 \subsection{Méthode de sélection}
+
+Le modèle concurrent est estimé \textbf{avant} la sélection, sur les mêmes variables : un XGBoost retenu parmi cinq modèles d'apprentissage automatique (dont LightGBM et CatBoost) et dont les hyperparamètres ont été optimisés par validation croisée (section~\ref{sec:challengers} et annexe~\ref{ann:recherche}). Il sert ici d'outil d'exploration : son importance par permutation fixe l'ordre dans lequel les variables restées hors du modèle sont proposées, et désigne celles qui méritent un découpage plus fin. Il ne décide rien : chaque variable qu'il suggère doit passer les mêmes tests que les autres, et il n'entre jamais dans la grille.\\
 
 Le modèle est construit en cinq étapes, fixées à l'avance (tableau~\ref{tab:param_selection}) :
 \begin{enumerate}
@@ -1003,7 +1007,7 @@ Variables dont l'ordre des classes se retrouve sur le test & 8 / 8 & 11 / 11 & 1
 
 \subsection{Parcimonie}
 
-La courbe de parcimonie ajoute les variables du modèle une à une, dans l'ordre de leur importance pour le XGBoost, et mesure le Gini de test à chaque étape (tableau~\ref{tab:parcimonie} ; détail en annexe~\ref{ann:modeles}). Elle est purement descriptive : le choix des variables a été fait en validation croisée. Cinq ou six variables suffisent à atteindre 95\,\% du Gini final en \SB, en \SM{} et dans le modèle unique (figure~\ref{fig:parcimonie}) ; les suivantes apportent chacune moins d'un point de Gini, mais toutes ont franchi le seuil de gain en validation croisée. Il en faut sept sur huit en \SA, où le pouvoir discriminant est réparti entre les variables et où chacune compte.
+La courbe de parcimonie ajoute les variables du modèle une à une, dans l'ordre de leur importance pour le modèle concurrent (le classement déjà utilisé pour l'enrichissement guidé), et mesure le Gini de test à chaque étape (tableau~\ref{tab:parcimonie} ; détail en annexe~\ref{ann:modeles}). Elle est purement descriptive : le choix des variables a été fait en validation croisée. Cinq ou six variables suffisent à atteindre 95\,\% du Gini final en \SB, en \SM{} et dans le modèle unique (figure~\ref{fig:parcimonie}) ; les suivantes apportent chacune moins d'un point de Gini, mais toutes ont franchi le seuil de gain en validation croisée. Il en faut sept sur huit en \SA, où le pouvoir discriminant est réparti entre les variables et où chacune compte.
 
 \begin{table}[H]
 \centering
