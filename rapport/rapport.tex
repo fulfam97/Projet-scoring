@@ -636,18 +636,18 @@ Pour chaque segment, les variables explicatives analysées (160, et 308 pour \SM
     \item \textbf{Quasi constante :} une même valeur couvre au moins 99\,\% des dossiers, sauf si l'IV dépasse 0,10 (une modalité rare mais très risquée est gardée).
     \item \textbf{Trop de manquants :} au moins 95\,\% de valeurs manquantes.
     \item \textbf{Forte cardinalité :} plus de 15 modalités ; la variable devrait être regroupée avant d'être jugée.
-    \item \textbf{Non discriminante :} IV inférieure à 0,02 (seuil de Siddiqi), calculée sur un découpage fin en dix tranches.
+    \item \textbf{Non discriminante :} IV inférieure à 0,02 (seuil de Siddiqi), calculée sur les déciles de la variable, la valeur manquante formant sa propre classe.
     \item \textbf{Redondante :} corrélation de Spearman d'au moins 0,80 en valeur absolue avec une variable d'IV plus élevée, qui est seule conservée.
 \end{itemize}
-Les variables restantes sont \textbf{candidates}. Deux signalements les accompagnent : une IV supérieure à 0,5, seuil au-delà duquel Siddiqi recommande de vérifier l'absence de fuite d'information, et une modalité rare mais très risquée, à surveiller au découpage (figure~\ref{fig:selection_variables} ; détail en annexe~\ref{ann:preselection}).
+Les variables restantes sont \textbf{candidates}. Deux signalements les accompagnent : une IV supérieure à 0,5, seuil au-delà duquel Siddiqi recommande de vérifier l'absence de fuite d'information, et une modalité rare mais très risquée, à surveiller au découpage (détail en annexe~\ref{ann:preselection}).
 
-La figure~\ref{fig:selection_variables} résume tout le parcours des variables, de la pré-sélection à la grille (la discrétisation est décrite en section~\ref{sec:discretisation}) : 160 variables analysées en \SB{} (308 en \SM) aboutissent à 8 à 13 variables par grille. \SA{} perd surtout des variables quasi constantes, faute de crédit ; \SM{} perd surtout des variables redondantes, ses versions \texttt{\_min}, \texttt{\_max} et médiane d'une même grandeur.
+La figure~\ref{fig:preselection} donne le résultat de la pré-sélection : sur 160 variables analysées (308 en \SM), il reste de 45 à 78 candidates par modèle.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{selection_variables.png}
-\caption{Sélection des variables : nombre de variables à chaque étape (à gauche) et motif d'exclusion (à droite), par modèle}
-\label{fig:selection_variables}
+\includegraphics[width=0.9\textwidth]{preselection.png}
+\caption{Pré-sélection des variables : motif d'exclusion et nombre de candidates, par modèle}
+\label{fig:preselection}
 \end{figure}
 
 Les écarts entre segments s'expliquent par leur nature :
@@ -657,12 +657,21 @@ Les écarts entre segments s'expliquent par leur nature :
     \item \textbf{\SM{} compte le plus de variables redondantes (102) :} les versions \texttt{\_min}, \texttt{\_max} et médiane d'une même grandeur sont naturellement très corrélées. Il garde néanmoins 78 candidates, dont une partie en version \texttt{\_min} ou \texttt{\_max} : la pré-sélection conserve l'information propre au foyer quand elle discrimine mieux que la médiane.
 \end{itemize}
 
+La figure~\ref{fig:spearman_SB} illustre la règle de redondance en \SB, sur les 30 variables numériques de plus forte IV : 33 paires dépassent 0,80 en valeur absolue, et 12 de ces variables sont écartées. Le bloc principal réunit les soldes du compte courant (solde créditeur, solde moyen, soldes trimestriels \texttt{CRTAD\_AG\_SOLDE\_T} à \texttt{T4}), qui mesurent presque la même chose ; de chaque paire redondante, seule la variable d'IV la plus élevée est gardée. Le ratio d'écritures et l'évolution du nombre d'écritures, corrélés à près de $-1$, forment un autre cas. Les mêmes figures pour les autres modèles sont en annexe~\ref{ann:figures}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{spearman_SB.png}
+\caption{Corrélations de Spearman entre les 30 variables numériques de plus forte IV en \SB, avant le filtre de redondance ; $\times$ = variable écartée comme redondante}
+\label{fig:spearman_SB}
+\end{figure}
+
 La figure~\ref{fig:iv_top} classe les quinze candidates de plus forte IV de chaque modèle. Les plus fortes sont partout des variables de solde (solde minimum, solde créditeur, solde moyen) et d'engagement ; plusieurs d'entre elles sont écartées comme redondantes avec une variable d'IV plus élevée, ce qui montre que les candidates retenues en résument bien l'information.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{iv_top_variables.png}
-\caption{Quinze variables de plus forte IV par modèle (découpage fin en dix tranches, apprentissage). En gris, les variables écartées comme redondantes avec une variable d'IV plus élevée ; la ligne rouge marque le seuil de contrôle de fuite (IV $=0{,}5$).}
+\caption{Quinze variables de plus forte IV par modèle (IV calculée sur les déciles de chaque variable, apprentissage). En gris, les variables écartées comme redondantes avec une variable d'IV plus élevée ; la ligne rouge marque le seuil de contrôle de fuite (IV $=0{,}5$).}
 \label{fig:iv_top}
 \end{figure}
 
@@ -737,6 +746,8 @@ Le scoring de crédit est un système \textbf{à haut risque} au sens de l'AI Ac
 Les grilles proposées ne reposent ainsi ni sur l'âge ni sur la CSP.
 
 % =================================================================
+
+\newpage
 \section{Sélection des variables, discrétisation et regroupement}\label{sec:discretisation}
 
 Toutes les variables candidates sont \textbf{discrétisées} avant la modélisation : chaque variable numérique est découpée en quelques classes, chaque variable qualitative voit ses modalités regroupées. La discrétisation rend la relation au défaut \textbf{monotone et lisible}, capte les effets non linéaires sans hypothèse de forme, neutralise les valeurs extrêmes et donne à la manquante sa propre classe. Elle prépare enfin la grille de score, où chaque classe reçoit un nombre de points. Comme la préparation des variables, elle suit la \textbf{même méthode} pour les trois segments et pour le modèle unique ; seuls les seuils d'effectif s'adaptent au volume de défauts de chaque segment.
@@ -747,7 +758,7 @@ Le cours recommande de partir d'un \textbf{découpage fin}, puis de fusionner de
 \begin{itemize}
     \item \textbf{Quantiles :} la variable est coupée en vingt classes de même effectif, sans regarder la cible. C'est la méthode de base du cours : simple, reproductible et insensible aux valeurs extrêmes. Elle ignore en revanche où le risque change : une coupure utile peut tomber au milieu d'une classe, et une zone où le risque varie beaucoup sur peu de dossiers n'obtient qu'une seule classe. Quand une même valeur concentre beaucoup de dossiers (un solde nul, par exemple), plusieurs quantiles se confondent et la variable compte moins de vingt classes.
     \item \textbf{Arbre de décision univarié :} un arbre de classification (CART) explique le défaut par la seule variable. Il place ses coupures là où la séparation entre défauts et sains est la plus nette, dans la limite de vingt feuilles qui contiennent chacune au moins la moitié de la part minimale d'une classe finale (2,5\,\% des dossiers, 4\,\% en \SM). Ses bornes suivent donc le risque plutôt que l'effectif. En contrepartie, l'arbre procède pas à pas : la première coupure choisie conditionne les suivantes, et rien n'impose que le risque varie dans un seul sens, si bien que les fusions doivent parfois corriger des inversions.
-    \item \textbf{XGBoost univarié :} cinquante arbres à une seule coupure sont ajoutés successivement, chacun corrigeant l'erreur des précédents. Leur somme donne un risque prédit en escalier, et les bornes sont les points où ce risque change de palier. Le modèle est \textbf{contraint à être monotone}, dans le sens de la corrélation de Spearman entre la variable et le défaut, et chaque palier doit réunir assez de défauts. Nous l'avons ajouté aux deux méthodes du cours pour deux raisons. D'abord, la contrainte de monotonie donne d'emblée un découpage conforme à la règle du cours, là où les quantiles et l'arbre comptent sur les fusions pour éliminer les inversions. Ensuite, en cumulant de nombreuses petites coupures, le boosting place des bornes rapprochées là où le risque varie vite, et n'en place aucune là où il est plat. Sa limite est d'être moins transparent : ses bornes dépendent de réglages (nombre d'arbres, pas d'apprentissage) plutôt que d'une règle qui s'énonce en une phrase.
+    \item \textbf{XGBoost univarié :} cinquante arbres à une seule coupure sont ajoutés successivement, chacun corrigeant l'erreur des précédents. Leur somme donne un risque prédit en escalier, et les bornes sont les points où ce risque change de palier. Le modèle est \textbf{contraint à être monotone}, dans le sens de la corrélation de Spearman entre la variable et le défaut, et chaque palier doit réunir assez de défauts. Nous l'avons ajouté aux deux méthodes du cours pour deux raisons. D'abord, la contrainte de monotonie donne d'emblée un découpage conforme à la règle du cours, là où les quantiles et l'arbre comptent sur les fusions pour éliminer les inversions. Ensuite, en cumulant de nombreuses petites coupures, le boosting place des bornes rapprochées là où le risque varie vite, et n'en place aucune là où il est plat. Sa limite est d'être moins transparent : ses bornes dépendent de réglages (nombre d'arbres, pas d'apprentissage) plutôt que d'une règle qui s'énonce en une phrase. Il ne fait pourtant que proposer des bornes, comme l'arbre ou les quantiles : ses classes passent ensuite par les mêmes fusions et les mêmes contrôles, puis par la régression, et la grille reste une régression logistique sur des classes lisibles. Sur l'épargne en \SB{} (\texttt{CRTAE\_AG\_SLDEPA}), il aboutit à quatre classes, coupées à 5\,000, 55\,000 et 160\,000, dont le taux de défaut passe de 2,7\,\% à 1,1\,\%, 0,45\,\% puis 0,12\,\%. Chaque mois, deux classes voisines diffèrent d'au moins 68\,\% en taux de défaut, contre 40\,\% avec les quantiles et 33\,\% avec l'arbre, pour un seuil exigé de 30\,\%.
     \item \textbf{Modalités brutes :} les variables qualitatives et les variables numériques à au plus dix valeurs (indicateurs, petits compteurs) partent d'une classe par modalité. Les modalités qualitatives, qui n'ont pas d'ordre naturel, sont d'abord triées par taux de défaut.
 \end{itemize}
 
@@ -765,9 +776,36 @@ Deux assouplissements ciblés préservent l'information des événements rares m
     \item \textbf{Queue de distribution en \SA :} le segment le moins risqué peut avoir une classe extrême de 1\,\% pour \texttt{MINSOLDE\_PAR} et \texttt{CRTAD\_AG\_NBJDE\_BA}, sous les mêmes garde-fous.
 \end{itemize}
 
-\subsection{Choix de la méthode de découpage}
+\subsection{Choix de la méthode de découpage}\label{sec:choix_decoupage}
 
-Pour chaque variable numérique, la méthode retenue est choisie parmi les découpages qui respectent toutes les règles et dont l'\textbf{ordre des classes se retrouve sur le test}. Parmi eux, nous gardons le plus \textbf{parcimonieux} (le moins de classes) dont l'IV de test est à moins de 5\,\% de la meilleure. Ce critère privilégie la robustesse à l'IV maximale : sur 148 variables numériques comparées, la méthode retenue est aussi celle de meilleure IV de test dans 133 cas, et la parcimonie départage les 15 autres. Aucune méthode ne domine (tableau~\ref{tab:methodes}) : les quantiles l'emportent en \SA{} et en \SM, l'arbre en \SB, où les défauts plus nombreux permettent des coupures plus fines.
+Chaque variable numérique dispose ainsi de trois découpages finaux, qui ne diffèrent que par leur point de départ. Aucune méthode n'est privilégiée par principe : le choix se fait sur ces découpages finaux, par quatre filtres successifs.
+\begin{enumerate}
+    \item \textbf{Admissibilité :} le découpage respecte les règles (écart de 30\,\% chaque mois, PSI) et l'ordre de ses classes se retrouve sur le test.
+    \item \textbf{IV proche de la meilleure :} seuls restent les découpages dont l'IV de test est à moins de 5\,\% de la meilleure. Ils sont jugés équivalents : la meilleure IV n'est pas retenue d'office.
+    \item \textbf{Parcimonie :} parmi eux, celui qui compte le moins de classes l'emporte.
+    \item \textbf{Égalité :} à nombre de classes égal, la meilleure IV de test départage.
+\end{enumerate}
+Une méthode guidée par le risque, comme l'arbre ou le XGBoost, ne l'emporte donc que si elle donne un découpage aussi informatif avec moins de classes, ou nettement plus informatif. Les variables à modalités brutes n'ont qu'un découpage et ne passent pas par ce choix.
+
+Le tableau~\ref{tab:choix_exemple} reprend l'épargne en \SB. L'arbre a la meilleure IV de test (1,10), mais avec cinq classes. Les quantiles sont éliminés au deuxième filtre : leur IV (1,02) est à plus de 5\,\% de la meilleure. Restent l'arbre et le XGBoost, à IV quasi égale ; le XGBoost l'emporte au troisième filtre, avec quatre classes contre cinq. C'est aussi le découpage dont les classes se séparent le plus nettement chaque mois.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Choix de la méthode de découpage pour l'épargne en \SB{} (\texttt{CRTAE\_AG\_SLDEPA})}
+\label{tab:choix_exemple}
+\begin{tabular}{lrrrl}
+\toprule
+\textbf{Méthode} & \textbf{Classes} & \textbf{IV test} & \textbf{Écart mensuel minimal} & \textbf{Résultat} \\
+\midrule
+Quantiles & 4 & 1,02 & 40\,\% & éliminé au filtre 2 (IV) \\
+Arbre de décision & 5 & 1,10 & 33\,\% & éliminé au filtre 3 (classes) \\
+XGBoost univarié & 4 & 1,09 & 68\,\% & \textbf{retenu} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Sur les 148 variables numériques des quatre modèles, au moins deux méthodes sont à moins de 5\,\% de la meilleure IV dans 102 cas : c'est là que la parcimonie joue. La méthode retenue est aussi celle de meilleure IV de test dans 133 cas ; dans 14 autres, la parcimonie fait retenir un découpage d'IV légèrement inférieure. Dans le dernier cas, en \SM, aucun découpage n'est admissible, et la variable est écartée à l'étape de sélection qui suit. Aucune méthode ne domine (tableau~\ref{tab:methodes}) : les quantiles l'emportent en \SA{} et en \SM, l'arbre en \SB, où les défauts plus nombreux permettent des coupures plus fines. La comparaison des trois découpages pour chaque variable numérique des grilles figure en annexe (tableau~\ref{tab:ann_choix_methode}).
 
 \begin{table}[H]
 \centering
@@ -787,8 +825,6 @@ Modalités brutes & 5 & 5 & 3 & 8 \\
 \bottomrule
 \end{tabular}
 \end{table}
-
-Utiliser un XGBoost pour placer des bornes ne fait pas de la grille un modèle d'apprentissage automatique. L'algorithme ne fait que proposer des points de coupure, comme l'arbre ou les quantiles ; chaque classe finale est ensuite soumise aux mêmes règles (effectif, écart de risque chaque mois, monotonie, stabilité, ordre sur le test), puis à la significativité de son coefficient dans la régression. La grille reste une régression logistique sur des classes dont chaque borne est lisible et justifiée.
 
 Le tableau~\ref{tab:woe_exemple} illustre le résultat sur le taux d'utilisation du découvert en \SB{} (\texttt{TX\_UTIL\_DAV}). L'arbre a été retenu : il donne quatre classes, contre cinq pour les quantiles et le XGBoost, pour une IV équivalente (1,81 contre 1,79). Le taux de défaut est multiplié par trois environ d'une classe à la suivante, de 0,20\,\% à 5,9\,\%, et l'ordre se retrouve sur le test. Le WOE, positif pour les classes moins risquées que la moyenne, décroît régulièrement.
 
@@ -828,7 +864,7 @@ Pour rendre la grille lisible par un opérationnel, chaque borne numérique est 
 
 \subsection{Redondances et sélection des variables à modéliser}
 
-Deux variables découpées peuvent porter la même information sans être corrélées au sens de Spearman, par exemple deux ratios construits sur le même dénominateur. Le contrôle est donc refait \textbf{après} la discrétisation, par le V de Cramér entre classes. Les variables valides (au moins deux classes, stables chaque mois, ordre conservé sur le test) sont parcourues par IV d'apprentissage décroissante. Une variable est écartée si son V de Cramér dépasse 0,70 avec une variable déjà retenue. Cette sélection ne s'appuie que sur l'apprentissage. La figure~\ref{fig:selection_variables} en donne le bilan ; la liste des variables retenues, avec leur méthode, leurs classes, leur IV et leur PSI, figure en annexe~\ref{ann:discretisation}.
+Deux variables découpées peuvent porter la même information sans être corrélées au sens de Spearman, par exemple deux ratios construits sur le même dénominateur. Le contrôle est donc refait \textbf{après} la discrétisation, par le V de Cramér entre classes. Les variables valides (au moins deux classes, stables chaque mois, ordre conservé sur le test) sont parcourues par IV d'apprentissage décroissante. Une variable est écartée si son V de Cramér dépasse 0,70 avec une variable déjà retenue. Cette sélection ne s'appuie que sur l'apprentissage. Il reste ainsi 22 variables en \SA, 36 en \SB, 37 en \SM{} et 34 pour \SU{} ; la liste des variables retenues, avec leur méthode, leurs classes, leur IV et leur PSI, figure en annexe~\ref{ann:discretisation}.
 
 Les variables retenues ont deux à cinq classes, trois en moyenne : le regroupement est sévère, mais c'est le prix de la stabilité mensuelle exigée par le cours. Toutes sont stables, avec un PSI mensuel au plus de 0,039, loin du seuil de 0,10. Aucune n'a été écartée comme non discriminante : la pré-sélection avait déjà retiré les variables d'IV inférieure à 0,02.
 
@@ -853,6 +889,7 @@ La figure~\ref{fig:cramer_SB} montre ce contrôle en \SB. Les redondances vienne
 Les variables construites en section~\ref{sec:desc} tiennent leur rôle (tableau~\ref{tab:ann_construites}, en annexe) : le défaut passé sur trois ans, les deux maxima d'arriérés et le taux d'utilisation du découvert sont retenus dans les quatre modèles ; la tendance des arriérés l'est partout sauf en \SA, où elle est instable ; le nombre de fenêtres d'arriérés n'est retenu qu'en \SA, et ailleurs redondant avec la tendance.
 
 % =================================================================
+\newpage
 \section{Estimation du modèle}\label{sec:modele}
 
 Chaque modèle est une \textbf{régression logistique} sur les variables discrétisées en section~\ref{sec:discretisation}. Chaque variable entre par des \textbf{indicatrices} de ses classes ; la classe la moins risquée sert de \textbf{référence}, si bien que tous les coefficients attendus sont positifs et croissent avec le risque. La sélection suit la même méthode pour les trois segments et pour le modèle unique ; elle ne s'appuie que sur l'apprentissage, le test restant réservé à la mesure de la performance.
@@ -890,7 +927,7 @@ Gain minimal pour retenir L4 & 0,2 point & sinon, la variante plus simple L3 est
 \end{tabularx}
 \end{table}
 
-Cette méthode a été fixée après une phase de recherche (notebook 3a) qui a comparé, pour chaque modèle, sept variantes de régression logistique et cinq modèles d'apprentissage automatique (annexe~\ref{ann:recherche}). Trois pistes n'ont pas été retenues :
+Cette méthode a été fixée après une phase de recherche qui a comparé, pour chaque modèle, sept variantes de régression logistique et cinq modèles d'apprentissage automatique (annexe~\ref{ann:recherche}). Trois pistes n'ont pas été retenues :
 \begin{itemize}
     \item \textbf{Les croisements de variables} (variante L2), proposés par les interactions du XGBoost : presque toutes les paires testées ne forment aucune cellule distincte du modèle sans interaction, ou n'apportent pas de gain significatif. Les rares croisements retenus gagnent moins de 0,3 point de Gini en validation, ce qui ne justifie pas une grille moins lisible.
     \item \textbf{Le découpage par optbinning} (L5) : il n'apporte pas de gain régulier sur L3, avec un écart de Gini de validation inférieur à 0,4 point dans les quatre modèles et de signe variable. Nous avons gardé une seule logique de découpage, celle de la discrétisation, affinée si besoin par L4.
@@ -898,6 +935,15 @@ Cette méthode a été fixée après une phase de recherche (notebook 3a) qui a 
 \end{itemize}
 
 \subsection{Modèles retenus}
+
+La figure~\ref{fig:selection_variables} récapitule le parcours des variables, de la pré-sélection à la grille : 160 variables analysées (308 en \SM) aboutissent à 8 à 13 variables par grille. L'essentiel des exclusions a lieu à la pré-sélection ; la discrétisation en écarte encore quelques-unes (une seule classe, redondance au sens du V de Cramér), et la sélection ne garde dans la grille qu'environ un tiers des variables proposées.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{selection_variables.png}
+\caption{Sélection des variables : nombre de variables à chaque étape (à gauche) et motif d'exclusion (à droite), par modèle}
+\label{fig:selection_variables}
+\end{figure}
 
 Le tableau~\ref{tab:modeles_retenus} retrace la construction des quatre modèles. Les grilles comptent de 8 à 13 variables et de 11 à 22 coefficients. Les Gini de validation croisée et de test sont proches, à un ou deux points près, sauf en \SA{} où le test, avec seulement 133 défauts, donne un Gini nettement plus élevé ; la validation croisée, qui utilise les 316 défauts de l'apprentissage, est la mesure la plus fiable dans ce segment.
 
@@ -1034,17 +1080,16 @@ La courbe de parcimonie ajoute les variables du modèle une à une, dans l'ordre
 \end{figure}
 
 \subsection{Segment \SA}
-\responsable{Cheikna}
 
 Le stepwise par ordre de liaison retient huit variables, toutes centrées sur le compte courant et l'historique d'incidents : solde minimum, ancienneté et cause du retour au sain, encours, solde moyen, interdit bancaire, utilisation du découvert et ratio d'écritures. Le regroupement fusionne les deux classes hautes de l'encours ($p = 0{,}81$) et du solde moyen ($p = 0{,}10$) ; la liste complète des regroupements figure en annexe (tableau~\ref{tab:ann_regroupements}). L'enrichissement guidé n'ajoute aucune variable : aucune des variables importantes pour le XGBoost ne fait gagner 0,1 point de Gini en validation croisée. Le découpage fin ne gagne que 0,03 point : la variante L3 est retenue. Avec 316 défauts d'apprentissage, le modèle reste modeste (11 coefficients) ; la cause du retour au sain (odds ratio de 5,1) et l'ancienneté du retour au sain sont les variables les plus significatives.
 
 \subsection{Segment \SB}
-\responsable{Maxime}
+
 
 Le socle compte huit variables : solde créditeur, utilisation du découvert, arriérés, solde minimum, épargne (\texttt{CRTAE\_AG\_SLDEPA}), tendance des arriérés, ancienneté du retour au sain et interdit bancaire. Le regroupement fusionne les arriérés faibles avec l'absence d'arriéré ($p = 0{,}96$), la première classe d'utilisation du découvert avec la référence ($p = 0{,}38$), et ramène le solde créditeur de cinq à trois classes. L'enrichissement guidé ajoute trois variables : le bilan, le ratio d'écritures et les arriérés anciens (13 à 48 mois). Le découpage fin fait perdre 0,6 point de Gini en validation croisée : la variante L3 est retenue, avec 11 variables et 20 coefficients. Les arriérés dominent (statistique LR de 304, odds ratio de 3,6), suivis de la tendance des arriérés et du solde créditeur.
 
 \subsection{Segment \SM}
-\responsable{Anis}
+
 
 Le stepwise par ordre de liaison retient d'abord douze variables, mais le regroupement en élimine quatre : toutes leurs modalités se révèlent non significatives une fois les autres variables présentes, et fusionnent en une seule classe (\texttt{CRTAD\_IND\_0038\_max}, \texttt{CRTAD\_AG\_NBJDE\_BA}, \texttt{SOLDE\_RATIO\_T\_vs\_HIST\_min} et \texttt{CRTAD\_AG\_MVTAFF\_IND\_0010\_min}). Avec 199 défauts d'apprentissage, le segment ne peut pas soutenir beaucoup de classes. L'enrichissement guidé ajoute quatre variables : les arriérés, l'utilisation du découvert et deux évolutions récentes du solde du foyer. Le découpage fin gagne 0,37 point de Gini en validation croisée : la variante L4 est retenue. Dans cette variante, le solde moyen et le défaut passé sur trois ans perdent à leur tour toutes leurs classes, et la cause du retour au sain entre. Le modèle final compte 11 variables pour seulement 14 coefficients, presque toutes à deux classes. Six sont des versions propres au foyer (\texttt{\_min} ou \texttt{\_max}), ce qui confirme l'intérêt d'un modèle dédié aux multi-détenus. Les variables les plus significatives sont l'encours maximal du foyer, la cause du retour au sain et le solde minimum du foyer, dont la classe la plus risquée multiplie la cote par 7 ; l'intervalle de confiance de cet odds ratio, de 3,3 à 15, rappelle la faible volumétrie. Les deux évolutions de solde et l'ancienneté du retour au sain sont les variables les moins significatives de toutes les grilles ($p$ entre 0,010 et 0,026), et le ratio d'écritures maximal a le PSI mensuel le plus élevé (0,039), toujours loin du seuil de 0,10.
 
@@ -1189,6 +1234,7 @@ Nous retenons la \textbf{grille PDO} comme grille de référence : son unité fi
 La figure~\ref{fig:grille_poids} confirme le socle commun décrit en section~\ref{sec:modele} : l'interdit bancaire, les arriérés et le solde minimum figurent parmi les variables les plus lourdes de presque toutes les grilles. Les poids sont plus concentrés en \SA{} et en \SM{} (la première variable y pèse plus de 20\,\%) qu'en \SB{} et pour le modèle unique, où ils s'étalent entre 4 et 15\,\%.
 
 % =================================================================
+\newpage
 \section{Modèles challengers}\label{sec:challengers}
 
 Le cours impose de confronter la régression logistique à au moins un \textbf{modèle concurrent} issu de l'apprentissage automatique. Ce modèle n'est jamais retenu comme modèle final en scoring réglementaire : il sert d'étalon, pour mesurer ce que coûte une grille additive et lisible par rapport à un modèle sans contrainte de forme. Chez nous, il a aussi un second rôle : son importance par permutation guide l'enrichissement de la sélection et le choix des variables redécoupées finement (section~\ref{sec:modele}).
@@ -1222,7 +1268,7 @@ Nombre moyen d'arbres & 54 & 678 & 223 & 951 \\
 \end{tabular}
 \end{table}
 
-Les réglages retenus suivent la volumétrie : en \SA, avec 316 défauts d'apprentissage, la validation croisée choisit des arbres peu profonds et une cinquantaine d'arbres seulement ; en \SB{} et pour le modèle unique, plus riches en défauts, des arbres plus profonds, fortement régularisés et nombreux.
+Les réglages retenus suivent la volumétrie : en \SA, avec 316 défauts d'apprentissage, la validation croisée choisit des arbres peu profonds et une cinquantaine d'arbres seulement ; en \SB{} et pour le modèle unique, plus riches en défauts, des arbres plus profonds, fortement régularisés et nombreux. Les valeurs SHAP du concurrent (annexe~\ref{ann:shap}) montrent qu'il s'appuie sur les mêmes risk drivers que les grilles, et que son avantage vient surtout des relations progressives ou non monotones que la discrétisation simplifie.
 
 \subsection{Comparaison sur le test}
 
@@ -1333,6 +1379,7 @@ Le XGBoost reste utile comme \textbf{étalon} et comme \textbf{guide} : son impo
 % variantes de boosting évaluées en validation croisée à 5 plis) et des essais de réglage de Cheikna (SA).
 
 % =================================================================
+\newpage
 \section{Mise en classe et échelle maître}\label{sec:chr}
 
 Le score PDO ordonne finement les dossiers, mais l'usage opérationnel et réglementaire demande un nombre réduit de \textbf{classes homogènes de risque (CHR)} : chaque classe regroupe des dossiers de risque comparable et reçoit un taux de défaut unique. Les CHR des quatre modèles sont ensuite placées sur une \textbf{échelle maître} commune, qui permet de comparer le risque d'un client quel que soit son segment. La méthode est la même pour tous les modèles ; elle reprend les règles de la discrétisation, appliquées cette fois au score :
@@ -1557,6 +1604,7 @@ La segmentation (section~\ref{sec:segmentation}) laissait une question ouverte :
 \end{itemize}
 \textbf{La segmentation n'apporte donc pas de gain de discrimination mesurable}, ce que laissait entrevoir le BIC. Nous la conservons pour la lecture métier : chaque grille est plus courte et porte des variables propres à sa clientèle, comme les versions foyer en \SM. Elle est aussi meilleure en tête de liste. La principale piste d'amélioration est de noter \SA{} et \SM{} avec un modèle commun, en gardant un modèle dédié aux mono-détenus avec engagement.
 % =================================================================
+\newpage
 \section{Conclusion et préconisations}                          % ~2 p.
 % résultats : Gini OOT 0,772 (score), 0,746 (échelle maître)
 % limites et points volontairement écartés :
@@ -1572,17 +1620,17 @@ La segmentation (section~\ref{sec:segmentation}) laissait une question ouverte :
 \appendix
 \section{Pré-sélection des variables : détail par segment}\label{ann:preselection}
 
-Les tableaux de cette annexe détaillent la pré-sélection décrite en section~\ref{sec:desc}. L'IV y est calculée sur un découpage fin en dix tranches, avant toute discrétisation : elle est donc plus élevée que l'IV des variables découpées (annexe~\ref{ann:discretisation}).
+Les tableaux de cette annexe détaillent la pré-sélection décrite en section~\ref{sec:desc}. L'IV y est calculée sur les déciles de chaque variable (une classe par modalité pour les variables qualitatives ou à dix valeurs au plus), avant toute discrétisation : elle est donc plus élevée que l'IV des variables découpées (annexe~\ref{ann:discretisation}).
 
 \subsection{Candidates à IV supérieure à 0,5 (contrôle de fuite)}
 
 \begin{longtable}{lrr}
 \caption{Candidates à IV supérieure à 0,5, par segment}\label{tab:ann_iv_fortes}\\
 \toprule
-\textbf{Variable} & \textbf{IV (dix tranches)} & \textbf{Manquants} \\
+\textbf{Variable} & \textbf{IV (déciles)} & \textbf{Manquants} \\
 \endfirsthead
 \toprule
-\textbf{Variable} & \textbf{IV (dix tranches)} & \textbf{Manquants} \\
+\textbf{Variable} & \textbf{IV (déciles)} & \textbf{Manquants} \\
 \midrule
 \endhead
 \bottomrule
@@ -1903,6 +1951,66 @@ Variables retenues pour la modélisation à l'issue de la discrétisation et du 
 \texttt{Dfo\_max\_Mm37\_Mm48} & modalités brutes & 2 & 0,07 & 0,11 & 0,000 \\
 \texttt{CRTAD\_IND\_0205} & quantiles & 2 & 0,05 & 0,06 & 0,000 \\
 \texttt{nb\_credit\_perso} & modalités brutes & 2 & 0,05 & 0,03 & 0,000 \\
+\end{longtable}
+\endgroup
+
+Le tableau~\ref{tab:ann_choix_methode} détaille le choix de la méthode de découpage (section~\ref{sec:choix_decoupage}) pour les variables numériques des quatre grilles. Pour toutes ces variables, les trois découpages sont admissibles ; le choix se fait donc sur l'IV de test et le nombre de classes. Les classes sont celles de la discrétisation, avant les regroupements opérés lors de l'estimation.
+
+\begingroup\small
+\begin{longtable}{lrrrrrr}
+\caption{Choix de la méthode de découpage pour les variables numériques des grilles : nombre de classes et IV de test des trois découpages finaux (en gras, la méthode retenue)}\label{tab:ann_choix_methode}\\
+\toprule
+ & \multicolumn{2}{c}{\textbf{Quantiles}} & \multicolumn{2}{c}{\textbf{Arbre}} & \multicolumn{2}{c}{\textbf{XGBoost}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+\textbf{Variable} & \textbf{Cl.} & \textbf{IV} & \textbf{Cl.} & \textbf{IV} & \textbf{Cl.} & \textbf{IV} \\
+\endfirsthead
+\toprule
+ & \multicolumn{2}{c}{\textbf{Quantiles}} & \multicolumn{2}{c}{\textbf{Arbre}} & \multicolumn{2}{c}{\textbf{XGBoost}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+\textbf{Variable} & \textbf{Cl.} & \textbf{IV} & \textbf{Cl.} & \textbf{IV} & \textbf{Cl.} & \textbf{IV} \\
+\endhead
+\bottomrule
+\endfoot
+\midrule
+\multicolumn{7}{l}{\textbf{\SA}} \\
+\texttt{MINSOLDE\_PAR} & \textbf{3} & \textbf{1,13} & 3 & 1,11 & 3 & 1,13 \\
+\texttt{anciennete\_jour\_sain\_M0} & 2 & 0,82 & \textbf{3} & \textbf{0,99} & 3 & 0,94 \\
+\texttt{ENCOURS\_PAR} & \textbf{3} & \textbf{0,74} & 2 & 0,55 & 2 & 0,59 \\
+\texttt{solde\_DAV\_moyen} & 2 & 0,22 & 3 & 0,28 & \textbf{3} & \textbf{0,38} \\
+\texttt{RATIO\_ECR} & 2 & 0,03 & 3 & 0,18 & \textbf{3} & \textbf{0,19} \\
+\midrule
+\multicolumn{7}{l}{\textbf{\SB}} \\
+\texttt{solde\_crediteur} & \textbf{5} & \textbf{1,73} & 6 & 1,74 & 5 & 1,72 \\
+\texttt{TX\_UTIL\_DAV} & 5 & 1,76 & \textbf{4} & \textbf{1,73} & 5 & 1,77 \\
+\texttt{ARR\_GDT} & \textbf{3} & \textbf{1,95} & 4 & 1,99 & 3 & 1,95 \\
+\texttt{MINSOLDE\_PAR} & 4 & 1,52 & \textbf{3} & \textbf{1,50} & 4 & 1,52 \\
+\texttt{CRTAE\_AG\_SLDEPA} & 4 & 1,02 & 5 & 1,10 & \textbf{4} & \textbf{1,09} \\
+\texttt{anciennete\_jour\_sain\_M0} & 4 & 0,61 & \textbf{4} & \textbf{0,62} & 4 & 0,61 \\
+\texttt{bilan} & \textbf{2} & \textbf{1,37} & 2 & 1,30 & 2 & 1,32 \\
+\texttt{RATIO\_ECR} & 3 & 0,40 & 3 & 0,39 & \textbf{3} & \textbf{0,41} \\
+\texttt{NBJ\_ARR\_MAX\_13\_48M} & 5 & 0,62 & \textbf{5} & \textbf{0,64} & 5 & 0,64 \\
+\midrule
+\multicolumn{7}{l}{\textbf{\SM}} \\
+\texttt{CRTAD\_IND\_0015\_max} & \textbf{3} & \textbf{1,23} & 3 & 1,22 & 3 & 1,20 \\
+\texttt{ENCOURS\_PAR\_max} & 2 & 1,44 & \textbf{2} & \textbf{1,48} & 2 & 1,46 \\
+\texttt{NBJ\_ARR\_MAX\_12M} & 2 & 0,53 & \textbf{3} & \textbf{0,57} & 2 & 0,46 \\
+\texttt{anciennete\_jour\_sain\_M0} & \textbf{2} & \textbf{0,60} & 3 & 0,58 & 2 & 0,53 \\
+\texttt{RATIO\_ECR\_max} & 2 & 0,29 & \textbf{2} & \textbf{0,33} & 2 & 0,31 \\
+\texttt{TX\_UTIL\_DAV} & \textbf{3} & \textbf{0,65} & 3 & 0,60 & 3 & 0,64 \\
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T4\_min} & 2 & 0,43 & \textbf{2} & \textbf{0,59} & 2 & 0,40 \\
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T1\_min} & 2 & 0,46 & 2 & 0,46 & \textbf{3} & \textbf{0,50} \\
+\texttt{ARR\_GDT} & \textbf{2} & \textbf{0,82} & 2 & 0,73 & 2 & 0,74 \\
+\texttt{MINSOLDE\_PAR\_min} & 3 & 1,43 & 4 & 1,70 & \textbf{4} & \textbf{1,72} \\
+\midrule
+\multicolumn{7}{l}{\textbf{\SU}} \\
+\texttt{TX\_UTIL\_DAV} & \textbf{3} & \textbf{1,20} & 3 & 1,19 & 3 & 1,19 \\
+\texttt{horsbilan} & 3 & 0,49 & 2 & 0,62 & \textbf{2} & \textbf{0,62} \\
+\texttt{ANCIENNETE\_modif} & 4 & 0,42 & 5 & 0,44 & \textbf{4} & \textbf{0,43} \\
+\texttt{RATIO\_ECR} & \textbf{4} & \textbf{0,34} & 4 & 0,32 & 3 & 0,29 \\
+\texttt{ARR\_GDT} & 2 & 1,28 & \textbf{3} & \textbf{1,46} & 2 & 1,18 \\
+\texttt{CRTAE\_AG\_SLDEPA} & 4 & 0,98 & 4 & 0,99 & \textbf{4} & \textbf{1,01} \\
+\texttt{MINSOLDE\_PAR} & 6 & 1,60 & \textbf{5} & \textbf{1,60} & 6 & 1,67 \\
+\texttt{CRTAD\_AG\_NBJDE\_BB} & 4 & 1,29 & \textbf{4} & \textbf{1,30} & 4 & 1,28 \\
 \end{longtable}
 \endgroup
 
@@ -3110,6 +3218,31 @@ Cette annexe rassemble les figures des segments qui ne sont pas présentées dan
 \label{fig:univariee_SU}
 \end{figure}
 
+\subsection{Corrélations de Spearman avant la pré-sélection}
+
+Corrélations de Spearman entre les 30 variables numériques de plus forte IV de chaque modèle, hors variables quasi constantes, avant le filtre de redondance. Les variables marquées $\times$ sont écartées comme redondantes ($|\rho| \geq 0{,}80$ avec une variable d'IV plus élevée). En \SA, 39 paires dépassent le seuil et 11 variables sont écartées ; en \SM, 162 paires et 24 variables, les versions \texttt{\_min}, \texttt{\_max} et médiane d'une même grandeur étant presque identiques ; pour \SU, 38 paires et 12 variables.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{spearman_SA.png}
+\caption{Corrélations de Spearman entre variables numériques en \SA{} (avant le filtre de redondance)}
+\label{fig:spearman_SA}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{spearman_SM.png}
+\caption{Corrélations de Spearman entre variables numériques en \SM{} (avant le filtre de redondance)}
+\label{fig:spearman_SM}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{spearman_SU.png}
+\caption{Corrélations de Spearman entre variables numériques pour \SU{} (avant le filtre de redondance)}
+\label{fig:spearman_SU}
+\end{figure}
+
 \subsection{V de Cramér entre variables découpées}
 
 \begin{figure}[H]
@@ -3156,6 +3289,55 @@ Taux de défaut par classe de chaque variable des grilles, sur la base de dével
 \includegraphics[width=\textwidth]{stabilite_oot_SM.png}
 \caption{Variables de la grille \SM{} : développement contre OOT}
 \label{fig:stabilite_oot_SM}
+\end{figure}
+
+\subsection{Explicabilité du modèle concurrent : valeurs SHAP}\label{ann:shap}
+
+Les valeurs SHAP décomposent la prédiction du XGBoost concurrent, exprimée en log-cote de défaut, en une contribution par variable. Elles sont calculées exactement par XGBoost lui-même, sur le test. C'est une \textbf{vérification} : le SHAP explique le concurrent, pas la grille, qui se lit directement, et aucun choix du modèle n'en dépend.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{shap_importance.png}
+\caption{Importance SHAP des douze premières variables du XGBoost concurrent (test) ; en bleu foncé, les variables retenues dans la grille}
+\label{fig:shap_importance}
+\end{figure}
+
+\textbf{Importance.} Les variables qui comptent le plus pour le concurrent sont en majorité celles de la grille : 7 des 8 premières en \SB, 6 en \SU, 5 en \SA{} et 4 en \SM. Les autres n'ont pas passé les tests de la sélection ; en \SM, deux d'entre elles (\texttt{CRTAD\_IND\_0038\_max} et \texttt{CRTAD\_AG\_NBJDE\_BA}) ont perdu toutes leurs classes au regroupement. Le concurrent et la grille reposent donc sur les mêmes risk drivers.
+
+\textbf{Dépendance.} Les figures suivantes montrent, pour chaque variable numérique de la grille, la contribution apprise par le XGBoost selon la valeur de la variable, avec les bornes de la grille en pointillés. Trois cas se présentent :
+\begin{itemize}
+    \item \textbf{Relation monotone par paliers :} solde créditeur, épargne, solde minimum, utilisation du découvert, encours, ancienneté du retour au sain. Les bornes de la grille tombent là où la contribution change de niveau : la grille reproduit ce que le XGBoost a appris.
+    \item \textbf{Relation progressive :} les arriérés actuels (\texttt{ARR\_GDT}) et anciens (\texttt{NBJ\_ARR\_MAX\_13\_48M}). La contribution croît de façon continue bien au-delà de la dernière borne ; la grille la résume en deux ou trois classes.
+    \item \textbf{Relation non monotone :} le ratio d'écritures, en U avec un creux autour de 0 en \SA, en \SB{} et pour \SU, et le bilan en \SB. La contrainte de monotonie de la discrétisation n'en garde que la partie croissante.
+\end{itemize}
+Ces deux derniers cas sont ceux où le XGBoost dispose d'une information que la grille abandonne, et ils situent une partie de l'écart de Gini entre les deux modèles (section~\ref{sec:challengers}). Ils ne remettent pas en cause les découpages : simplifier une relation progressive en classes, ou écarter une forme en U, est le prix d'une grille lisible et stable.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{shap_dependance_SB.png}
+\caption{Dépendance SHAP des variables numériques de la grille \SB{} (test)}
+\label{fig:shap_dependance_SB}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{shap_dependance_SA.png}
+\caption{Dépendance SHAP des variables numériques de la grille \SA{} (test)}
+\label{fig:shap_dependance_SA}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{shap_dependance_SM.png}
+\caption{Dépendance SHAP des variables numériques de la grille \SM{} (test)}
+\label{fig:shap_dependance_SM}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{shap_dependance_SU.png}
+\caption{Dépendance SHAP des variables numériques de la grille \SU{} (test)}
+\label{fig:shap_dependance_SU}
 \end{figure}
 
 \section{Classes homogènes de risque : détail par modèle}\label{ann:chr}
