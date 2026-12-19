@@ -221,7 +221,7 @@ La population sera découpée en trois segments, chacun sous la responsabilité 
 
 \vspace{20pt}
 Les trois modèles partagent les conventions du tableau~\ref{tab:conventions} et une \textbf{méthode commune}, appliquée à l'identique à chaque segment et au modèle unique (\SU), qui sert de référence. Chaque membre est responsable de son segment : application de la méthode, contrôle et analyse des résultats. L'ensemble est reproductible : sept notebooks exécutés dans l'ordre (0 à 5, dont un notebook 3a consacré à la recherche du modèle) appellent des fonctions communes.
-Nous présenterons d'abord la construction des bases et la segmentation, puis la préparation des variables, leur discrétisation et l'estimation des modèles. Nous analyserons ensuite les performances, en développement et sur l'OOT, avant de présenter les grilles de score, les modèles challengers, les CHR et l'échelle maître. La conclusion revient sur les limites et les préconisations.
+Nous présenterons d'abord la construction des bases et la segmentation, puis la préparation des variables, leur discrétisation et l'estimation des modèles. Viendront ensuite les grilles de score, les modèles challengers, puis les CHR et l'échelle maître. Nous analyserons enfin les performances sur le test et sur l'OOT, avant de conclure sur les limites et les préconisations.
 
 \newpage
 \section{Construction des bases, échantillonnage et segmentation}\label{sec:bases}
@@ -670,6 +670,15 @@ Les écarts entre segments s'expliquent par leur nature :
     \item \textbf{\SM{} compte le plus de variables redondantes (102) :} les versions \texttt{\_min}, \texttt{\_max} et médiane d'une même grandeur sont naturellement très corrélées. Il garde néanmoins 78 candidates, dont une partie en version \texttt{\_min} ou \texttt{\_max} : la pré-sélection conserve l'information propre au foyer quand elle discrimine mieux que la médiane.
 \end{itemize}
 
+La figure~\ref{fig:iv_top} classe les quinze candidates de plus forte IV de chaque modèle. Les plus fortes sont partout des variables de solde (solde minimum, solde créditeur, solde moyen) et d'engagement ; plusieurs d'entre elles sont écartées comme redondantes avec une variable d'IV plus élevée, ce qui montre que les candidates retenues en résument bien l'information.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{iv_top_variables.png}
+\caption{Quinze variables de plus forte IV par modèle (découpage fin en dix tranches, apprentissage). En gris, les variables écartées comme redondantes avec une variable d'IV plus élevée ; la ligne rouge marque le seuil de contrôle de fuite (IV $=0{,}5$).}
+\label{fig:iv_top}
+\end{figure}
+
 \textbf{Contrôle de fuite.} Une IV supérieure à 0,5 est inhabituellement forte. Elle peut trahir une \textit{fuite d'information} : une variable qui contiendrait, directement ou non, l'information du défaut à venir, et qui ne serait donc pas disponible au moment de noter le client. Nous avons vérifié trois points pour ces variables (liste en annexe~\ref{ann:preselection}) :
 \begin{itemize}
     \item \textbf{Leur nature :} ce sont toutes des informations connues à la date d'observation (soldes, hors-bilan, découvert, arriérés, défaut passé), et non des événements survenus après.
@@ -709,6 +718,17 @@ Ancienneté du retour au sain $< 0$ & 756 (64) & 432 (29) & 263 (13) & 1\,451 (1
 \bottomrule
 \end{tabular}
 \end{table}
+
+Les variables de solde sont très asymétriques, et les variables d'arriérés et d'incidents sont concentrées sur une modalité. La figure~\ref{fig:univariee_SB} en donne trois exemples sur \SB{}. Le taux de défaut de \texttt{MINSOLDE\_PAR} passe de 4,1\,\% dans le premier décile à moins de 0,2\,\% à partir du sixième. \texttt{ARR\_GDT} est nul pour 90\,\% des dossiers (0,5\,\% de défaut), et le défaut croît avec le montant au-delà, jusqu'à 16,9\,\% dans le dernier quartile des valeurs non nulles. La modalité \texttt{0002} de \texttt{CODITDBDF\_PAR} ne concerne que 0,6\,\% des dossiers mais présente un taux de défaut de 16,5\,\%, contre 1,1\,\%. Les mêmes analyses pour \SA, \SM{} et \SU{} figurent en annexe~\ref{ann:figures}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{univariee_SB_MINSOLDE_PAR.png}\\[2mm]
+\includegraphics[width=0.85\textwidth]{univariee_SB_ARR_GDT.png}\\[2mm]
+\includegraphics[width=0.85\textwidth]{univariee_SB_CODITDBDF_PAR.png}
+\caption{Analyses univariées de trois variables de \SB{} (base de développement)}
+\label{fig:univariee_SB}
+\end{figure}
 
 \subsection{Construction de variables}
 
@@ -850,6 +870,24 @@ Variables discrétisées & 37 & 45 & 69 & 44 \\
 \end{table}
 
 Les variables retenues ont deux à cinq classes, trois en moyenne : le regroupement est sévère, mais c'est le prix de la stabilité mensuelle exigée par le cours. Toutes sont stables, avec un PSI mensuel au plus de 0,039, loin du seuil de 0,10. Aucune n'a été écartée comme non discriminante : la pré-sélection avait déjà retiré les variables d'IV inférieure à 0,02.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{cramer_SB.png}
+\caption{V de Cramér entre les variables découpées de \SB{} (apprentissage), rangées par IV décroissante ; encadrées en rouge, les paires au-delà de 0,70 ; en gris, les variables écartées comme redondantes}
+\label{fig:cramer_SB}
+\end{figure}
+
+La figure~\ref{fig:cramer_SB} montre ce contrôle en \SB. Les redondances viennent de variables construites sur la même information : le nombre de fenêtres d'arriérés et la tendance des arriérés, les ratios rapportés à l'épargne, ou l'engagement sur le compte courant et le hors-bilan. La grande majorité des paires reste sous 0,4. Les matrices des autres modèles figurent en annexe~\ref{ann:figures}.\\
+
+La figure~\ref{fig:selection_variables} résume tout le parcours des variables, de la pré-sélection à la grille : 160 variables analysées en \SB{} (308 en \SM) aboutissent à 8 à 13 variables par grille. \SA{} perd surtout des variables quasi constantes, faute de crédit ; \SM{} perd surtout des variables redondantes, ses versions \texttt{\_min}, \texttt{\_max} et médiane d'une même grandeur.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{selection_variables.png}
+\caption{Sélection des variables : nombre de variables à chaque étape (à gauche) et motif d'exclusion (à droite), par modèle}
+\label{fig:selection_variables}
+\end{figure}
 
 \subsection{Lecture par segment}
 
@@ -1062,88 +1100,6 @@ Le socle compte onze variables, enrichi de deux (le nombre de jours débiteurs e
 
 % =================================================================
 \newpage
-\section{Analyse des performances}                              % ~3 p.
-% ch. 5.3 : Gini, KS ; incertitude du Gini (IC 95 %)
-
-\subsection{Performances en développement et sur l'OOT}
-\begin{table}[H]
-\centering
-\small
-\begin{tabular}{lccccc}
-\toprule
-Segment & Défauts test & Gini train & Gini test [IC 95\,\%] & Gini dev (CV) & Gini OOT \\
-\midrule
-\SA & 90  & 0,718 & 0,666 [0,56 ; 0,77] & 0,704 & 0,649 \\
-\SB & 470 & 0,844 & 0,829 [0,80 ; 0,85] & ---   & 0,780 \\
-\SM & 56  & 0,824 & 0,782 [0,67 ; 0,89] & 0,812 & 0,812 \\
-\midrule
-Portefeuille & & & & & 0,772 \\
-\bottomrule
-\end{tabular}
-\caption{Gini par segment}
-\end{table}
-
-\subsection{Segmentation contre modèle unique}\label{sec:modele_unique}
-
-Le modèle unique (\SU), présenté comme référence tout au long du rapport, permet de trancher la question laissée ouverte par la segmentation (section~\ref{sec:segmentation}) : l'AIC préférait trois segments, le BIC un modèle unique. Pour trancher sur le pouvoir discriminant hors échantillon, nous avons construit un \textbf{modèle unique} avec exactement la même méthode que les trois modèles par segment (discrétisation, sélection guidée, grille PDO, CHR et échelle maître), sur l'ensemble de la population. La variable de segmentation faisait partie des candidates ; la sélection ne l'a pas retenue. Le modèle est estimé sur les \textbf{mêmes dossiers d'apprentissage et de test} que les modèles par segment, ce qui permet une comparaison dossier par dossier. Il retient 12 variables, toutes significatives, aux coefficients monotones. Le critère de décision, fixé avant d'examiner les résultats, est le \textbf{Gini sur le test de développement} ; l'OOT sert de confirmation.\\
-
-\begin{table}[H]
-\centering
-\caption{Gini des trois modèles par segment et du modèle unique, sur les mêmes dossiers}
-\label{tab:modele_unique}
-\small
-\begin{tabular}{lrrrr}
-\toprule
- & \multicolumn{2}{c}{\textbf{Test de développement}} & \multicolumn{2}{c}{\textbf{OOT (déc. 2024)}} \\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}
- & \textbf{Par segment} & \textbf{Modèle unique} & \textbf{Par segment} & \textbf{Modèle unique} \\
-\midrule
-\textbf{Portefeuille, score} & \textbf{0,822} & 0,817 & 0,769 & \textbf{0,776} \\
-Portefeuille, échelle maître & \textbf{0,802} & 0,794 & 0,747 & \textbf{0,757} \\
-Portefeuille, AUC-PR du score & \textbf{0,171} & 0,152 & 0,127 & 0,127 \\
-\midrule
-\quad \SA, score & 0,753 & 0,739 & 0,659 & 0,666 \\
-\quad \SB, score & 0,829 & 0,826 & 0,780 & 0,789 \\
-\quad \SM, score & 0,845 & 0,847 & 0,811 & 0,809 \\
-\quad \SM, CHR & 0,802 & \textbf{0,835} & 0,752 & \textbf{0,787} \\
-\midrule
-Variables par grille & 9 / 11 / 8 & 12 & & \\
-Coefficients estimés (hors constantes) & 42 & 19 & & \\
-CHR / grades actifs & 15 / 8 & 6 / 6 & & \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{modele_unique_vs_segments.png}
-\caption{Gini du score : trois modèles par segment contre modèle unique, sur le test de développement (gauche) et sur l'OOT (droite)}
-\label{fig:modele_unique}
-\end{figure}
-
-Les résultats se lisent ainsi (tableau~\ref{tab:modele_unique}, figure~\ref{fig:modele_unique}) :
-\begin{itemize}
-    \item \textbf{Sur le test, la segmentation l'emporte de peu :} $+0{,}4$ point de Gini sur le score du portefeuille, $+0{,}7$ point sur l'échelle maître et $+1{,}9$ point d'AUC-PR. Selon le critère fixé à l'avance, la segmentation est conservée.
-    \item \textbf{Sur l'OOT, l'écart s'inverse :} le modèle unique gagne environ un point de Gini. Ces écarts, de signe opposé sur les deux échantillons, sont de l'ordre de l'incertitude d'un Gini de portefeuille : \textbf{la segmentation n'apporte pas de gain robuste en discrimination}, ce que laissait déjà entrevoir le BIC.
-    \item \textbf{Le modèle unique est plus économe :} 19 coefficients et 6 classes, contre 42 coefficients et 15 classes pour les trois modèles. La segmentation offre en contrepartie des grilles plus courtes pour chaque client (9, 11 et 8 variables contre 12) et des variables adaptées à chaque clientèle ; la sélection du modèle unique s'est aussi montrée plus instable, fusionner deux classes d'une seule variable ayant changé trois des variables retenues.
-    \item \textbf{\SM{} est mieux servi par le modèle unique :} au niveau des CHR, le modèle unique gagne $3{,}3$ points sur le test et $3{,}5$ points sur l'OOT. Avec 284 défauts, \SM{} profite de la mise en commun de l'information, ce qui rejoint le test par paire, qui ne séparait pas \SM{} de \SA.
-\end{itemize}
-Nous conservons donc la segmentation D4, conformément au critère annoncé, mais \textbf{pour des raisons métier et de qualité de l'information plutôt que de performance}. Noter les multi-détenus avec un modèle commun aux mono-détenus sans engagement constitue la principale piste d'amélioration de ce découpage.
-% lecture : avec 56 à 90 défauts, le Gini de test a un IC d'environ ±10 points ;
-% la validation croisée est la bonne référence (SM : 0,812 en CV, 0,812 en OOT)
-
-\subsection{Stabilité dans le temps}                            % ch. 9.3
-% PSI du score, des CHR et des grades < 0,06 : population stable
-% resserrement des écarts de risque (G2 : 0,075 % → 0,11 % ; G10 : 14,0 % → 15,0 %),
-% baisse des IV (SB : ARR_GDT 1,33 → 0,41) ; contexte 2021 vs 2024
-% CODITDBDF_PAR (SB) : classe G2 de 0,6 % à 5,9 % des dossiers, taux 16,5 % → 4,5 %
-
-\subsection{Correction de la notation \SA}
-% 10,4 % des SA de l'OOT sans âge, ancienneté ni activité professionnelle (taux de défaut 1,40 %) ;
-% classe jamais observée → classe la plus risquée ; Gini OOT SA 0,605 → 0,649,
-% CHR 0,488 → 0,609, échelle maître du portefeuille 0,721 → 0,746
-
-% =================================================================
 \section{Élaboration de la grille de score}\label{sec:grille}
 
 La régression logistique donne, pour chaque dossier, une probabilité de défaut. Pour l'usage opérationnel, elle est traduite en une \textbf{grille de score} : chaque classe de chaque variable reçoit un nombre entier de points, et le score d'un client est la somme des points de ses classes. Un chargé de clientèle peut ainsi recalculer le score à la main et voir d'où vient une note basse. Les quatre modèles suivent la même convention (tableau~\ref{tab:conventions}) : \textbf{méthode PDO}, avec un score de 600 pour une cote de 50 contre 1 et 20 points pour doubler la cote ; un score élevé signale un risque faible.
@@ -1574,6 +1530,78 @@ La figure~\ref{fig:echelle_maitre} et le tableau~\ref{tab:chr} montrent le résu
     \item \textbf{Sur le portefeuille du test,} le Gini passe de 0,821 pour le score à 0,810 pour les CHR et 0,807 pour l'échelle maître. La mise en classe coûte un peu plus d'un point ; l'échelle maître, une fraction de point.
 \end{itemize}
 
+% =================================================================
+\newpage
+\section{Performances et tenue dans le temps}\label{sec:performances}
+
+Cette section évalue les modèles une fois construits, de la grille à l'échelle maître. Le critère de décision fixé à l'avance est le \textbf{Gini sur le test de développement} ; l'échantillon \textbf{OOT} de décembre 2024 sert à vérifier la tenue dans le temps. Le Gini mesure l'ordonnancement ; il est complété par l'AUC-PR, qui juge la précision en tête de liste quand les défauts sont rares.
+
+\subsection{Du développement à l'OOT}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{performances_dev_oot.png}
+\caption{Gini du score de chaque modèle, de l'apprentissage à l'OOT (gauche) ; Gini sur l'OOT du score, des CHR et de l'échelle maître (droite). Pour \SU, l'OOT porte sur tout le portefeuille.}
+\label{fig:performances_dev_oot}
+\end{figure}
+
+La figure~\ref{fig:performances_dev_oot} suit le Gini du score de chaque modèle d'un échantillon à l'autre :
+\begin{itemize}
+    \item \textbf{Les modèles tiennent sur l'OOT :} trois ans et demi après le développement, le Gini reste de \textbf{0,788} en \SB, \textbf{0,805} en \SM{} et \textbf{0,773} sur le portefeuille. La baisse par rapport au test est de 3,5 à 6 points. Elle est attendue : le contexte a changé, et le taux de défaut a augmenté dans les trois segments (de 1,23 à 1,61\,\% en \SB, de 0,58 à 0,66\,\% en \SA, de 0,48 à 0,56\,\% en \SM).
+    \item \textbf{Le Gini de test de \SA{} est trompeur :} à 0,735, il dépasse nettement celui de l'apprentissage (0,644). Avec 133 défauts, son intervalle de confiance va de 0,67 à 0,80 : l'échantillon de test est simplement favorable. La validation croisée (0,627, sur 316 défauts) et l'OOT (0,638, sur 1\,099 défauts) concordent autour de \textbf{0,63 à 0,64}, qui est le vrai niveau de ce modèle. C'est le segment le plus difficile : ses clients n'ont pas de crédit et laissent peu de traces de comportement.
+    \item \textbf{La mise en classe coûte peu :} sur l'OOT, le Gini du portefeuille passe de 0,773 pour le score à 0,755 pour les CHR ($-1{,}8$ point), puis à 0,755 pour l'échelle maître ($-0{,}07$ point). La perte est plus forte en \SM{} ($-4{,}7$ points), qui n'a que quatre CHR, et en \SA, où les CHR 3 et 4 partagent le grade G6 et où l'échelle maître retire encore 2,4 points.
+\end{itemize}
+
+\subsection{Échelle maître sur l'OOT}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{echelle_maitre_oot.png}
+\caption{Échelle maître du portefeuille (trois modèles par segment), développement contre OOT : répartition des dossiers (gauche) et taux de défaut observé par grade (droite, échelle logarithmique)}
+\label{fig:echelle_maitre_oot}
+\end{figure}
+
+L'échelle maître garde sa structure trois ans et demi plus tard (figure~\ref{fig:echelle_maitre_oot}) :
+\begin{itemize}
+    \item \textbf{La population ne bouge pas :} le PSI des grades vaut \textbf{0,008}, celui des CHR au plus 0,008 et celui du score au plus 0,048 (\SA) : tous restent loin du seuil de 0,10. Aucun grade ne dépasse 25\,\% du portefeuille (G2 : 24,8\,\%).
+    \item \textbf{L'ordre des grades est conservé,} à une exception près : G3 a un taux de défaut légèrement inférieur à G2 (0,086\,\% contre 0,093\,\%). L'écart n'est pas significatif ($p = 0{,}67$) ; ces deux grades accueillent les meilleures CHR de \SA{} et de \SB, au risque très faible. Tous les autres grades adjacents restent nettement séparés ($p < 0{,}02$).
+    \item \textbf{Le niveau de risque monte presque partout :} le taux observé dépasse celui du développement dans huit grades sur neuf, de 0,037 à 0,070\,\% en G1 et de 14,4 à 15,6\,\% en G10. C'est un effet de cycle, que seul un calibrage sur longue période (LRA) et une marge de prudence permettraient d'absorber ; il est hors du périmètre de ce projet.
+    \item \textbf{À grade égal, les segments ont le même risque en G4 et G6} (G4 : 0,37 à 0,50\,\%, $h = 0{,}02$ ; G6 : 1,44 et 1,39\,\%, $p = 0{,}76$), mais pas en G8 : 3,3\,\% en \SA{} contre 5,5\,\% en \SB{} et 6,0\,\% en \SM{} ($h = 0{,}13$). La classe la plus risquée de \SA{} est donc un peu surévaluée par l'échelle.
+\end{itemize}
+
+\subsection{Stabilité des variables}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{csi_oot.png}
+\caption{CSI de chaque variable des grilles entre le développement et l'OOT, et PSI du score et des CHR}
+\label{fig:csi_oot}
+\end{figure}
+
+Sur 30 variables, 27 ont un CSI inférieur à 0,02 (figure~\ref{fig:csi_oot}) ; le détail des taux de défaut par classe figure en annexe~\ref{ann:figures}. Deux variables dérivent :
+\begin{itemize}
+    \item \textbf{\texttt{CODITDBDF\_PAR} (\SA{} : 0,28 ; \SB{} : 0,12) :} cette variable n'a aucun manquant en développement, mais 10,8\,\% de manquants en \SA{} et 5,4\,\% en \SB{} sur l'OOT. Comme aucune classe « manquant » n'a pu être estimée, la chaîne de notation rattache par prudence tout manquant futur à la \textbf{classe la plus risquée} de la variable, celle des interdits bancaires. Cette classe passe ainsi de 0,9 à 11,3\,\% des dossiers de \SA, et son taux de défaut tombe de 5,5 à 1,5\,\%. La règle est prudente mais trop sévère : ces dossiers sont des clients plus récents (ancienneté médiane de 94 mois contre 194 en \SA), plus risqués que les autres (1,4\,\% de défaut contre 0,55\,\%), mais trois fois moins que les vrais interdits (4,7\,\%). Nous ne la modifions pas, car la régler au vu de l'OOT reviendrait à calibrer le modèle sur l'échantillon de contrôle. Une classe « manquant » propre est à prévoir lors de la prochaine réestimation, après avoir vérifié l'origine de ces manquants dans le système d'information.
+    \item \textbf{\texttt{NBJ\_ARR\_MAX\_13\_48M} en \SB{} (0,33) :} la classe des arriérés anciens supérieurs à 110 jours passe de 0,7 à 9,8\,\% des dossiers, et la classe intermédiaire presque à zéro. Un tel déplacement, sans hausse correspondante du défaut (11,1\,\% devient 5,8\,\%), signale plutôt un changement dans l'historique d'arriérés transmis qu'un changement de comportement des clients. L'ordre des classes reste cependant correct.
+\end{itemize}
+Plusieurs variables perdent de l'IV sans que leur répartition change, comme les arriérés en \SB{} (1,53 à 0,74) ou la cause du retour au sain en \SA{} (0,46 à 0,18). Elles discriminent moins en 2024 mais classent toujours les dossiers dans le bon ordre. Toutes sont à suivre en priorité dans le backtesting.
+
+\subsection{Segmentation contre modèle unique}\label{sec:modele_unique}
+
+La segmentation (section~\ref{sec:segmentation}) laissait une question ouverte : l'AIC préférait trois segments, le BIC un modèle unique. Le modèle unique \SU{} a été construit avec exactement la même méthode, sur les mêmes dossiers d'apprentissage et de test. Les deux approches peuvent donc être comparées dossier par dossier, sur le test (critère de décision) comme sur l'OOT (figure~\ref{fig:su_vs_segments}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{su_vs_segments_ecarts.png}
+\caption{Écart de Gini entre le modèle unique et les trois modèles par segment, évalués sur les mêmes dossiers : niveau du score (gauche) et des CHR (droite). Un écart positif signifie que le modèle unique ordonne mieux.}
+\label{fig:su_vs_segments}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{Sur le portefeuille, les deux approches se valent :} le modèle unique gagne 0,95 point de Gini sur le test (0,831 contre 0,821) et fait jeu égal sur l'OOT (0,773 des deux côtés). Au niveau des CHR, l'écart est de 0,3 point sur le test et de 0,1 point sur l'OOT. Ces écarts sont bien inférieurs à la largeur des intervalles de confiance des Gini de test (environ $\pm 2$ points).
+    \item \textbf{Le modèle unique ordonne mieux à l'intérieur des petits segments :} il gagne 2,6 points en \SA{} et 3,4 points en \SM{} sur le test, 1,2 et 0,7 point sur l'OOT, et jusqu'à 5 points au niveau des CHR. Avec 316 et 199 défauts d'apprentissage, \SA{} et \SM{} profitent de la mise en commun de l'information. En \SB, les deux modèles font jeu égal.
+    \item \textbf{Les modèles par segment ordonnent mieux entre les segments et en tête de liste :} leur AUC-PR est supérieure sur le portefeuille, sur le test comme sur l'OOT (de 0,2 à 2 points). L'échelle maître place d'emblée les clients des trois segments à des niveaux de risque différents (section~\ref{sec:chr}).
+\end{itemize}
+\textbf{La segmentation n'apporte donc pas de gain de discrimination mesurable}, ce que laissait entrevoir le BIC. Nous la conservons pour la lecture métier : chaque grille est plus courte et porte des variables propres à sa clientèle, comme les versions foyer en \SM. Elle est aussi meilleure en tête de liste. La principale piste d'amélioration est de noter \SA{} et \SM{} avec un modèle commun, en gardant un modèle dédié aux mono-détenus avec engagement.
 % =================================================================
 \section{Conclusion et préconisations}                          % ~2 p.
 % résultats : Gini OOT 0,772 (score), 0,746 (échelle maître)
@@ -3100,6 +3128,82 @@ Pour chaque variable de chaque grille, avec ses classes finales (regroupements d
 \includegraphics[width=\textwidth]{variables/SU_CRTAD_AG_NBJDE_BB.png}
 \caption{\SU{} : stabilité mensuelle de \texttt{CRTAD\_AG\_NBJDE\_BB}}
 \label{fig:stab_SU_CRTADAGNBJDEBB}
+\end{figure}
+\section{Figures complémentaires}\label{ann:figures}
+
+Cette annexe rassemble les figures des segments qui ne sont pas présentées dans le corps du rapport, où chaque analyse est illustrée sur \SB.
+
+\subsection{Analyses univariées}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{univariee_SA_anciennete_jour_sain_M0.png}\\[1mm]
+\includegraphics[width=0.75\textwidth]{univariee_SA_CAUSE_SAIN_M0.png}
+\caption{Analyses univariées de deux variables clés de \SA{} (base de développement)}
+\label{fig:univariee_SA}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{univariee_SM_MINSOLDE_PAR_min.png}\\[1mm]
+\includegraphics[width=0.75\textwidth]{univariee_SM_CRTAD_IND_0015_max.png}
+\caption{Analyses univariées de deux variables clés de \SM{} (base de développement)}
+\label{fig:univariee_SM}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{univariee_SU_solde_DAV_moyen.png}
+\caption{Analyse univariée d'une variable clé de \SU{} (toute la population)}
+\label{fig:univariee_SU}
+\end{figure}
+
+\subsection{V de Cramér entre variables découpées}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{cramer_SA.png}
+\caption{V de Cramér entre les variables découpées de \SA{} (apprentissage). Encadrées en rouge : paires au-delà de 0,7 ; en gris : variables écartées}
+\label{fig:cramer_SA}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{cramer_SM.png}
+\caption{V de Cramér entre les variables découpées de \SM{} (apprentissage)}
+\label{fig:cramer_SM}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{cramer_SU.png}
+\caption{V de Cramér entre les variables découpées de \SU{} (apprentissage)}
+\label{fig:cramer_SU}
+\end{figure}
+
+\subsection{Stabilité des variables : développement contre OOT}
+
+Taux de défaut par classe de chaque variable des grilles, sur la base de développement (2021) et sur l'OOT (décembre 2024). Les classes vont de la moins risquée à la plus risquée ; le titre de chaque panneau donne le CSI et l'IV dans les deux bases.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{stabilite_oot_SA.png}
+\caption{Variables de la grille \SA{} : développement contre OOT}
+\label{fig:stabilite_oot_SA}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{stabilite_oot_SB.png}
+\caption{Variables de la grille \SB{} : développement contre OOT}
+\label{fig:stabilite_oot_SB}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{stabilite_oot_SM.png}
+\caption{Variables de la grille \SM{} : développement contre OOT}
+\label{fig:stabilite_oot_SM}
 \end{figure}
 
 \section{Classes homogènes de risque : détail par modèle}\label{ann:chr}
