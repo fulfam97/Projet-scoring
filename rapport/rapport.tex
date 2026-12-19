@@ -683,11 +683,11 @@ Les valeurs manquantes sont \textbf{conservées comme une modalité à part enti
 
 Seules les variables manquantes pour au moins 95\,\% des dossiers sont écartées (quatre par segment, six en \SM, où ce sont les trois versions --- individuelle, \texttt{\_min} et \texttt{\_max} --- de deux variables ; détail en annexe~\ref{ann:preselection}). Il s'agit toutes de variables propres aux professionnels ou aux entreprises (forme juridique \texttt{CODETAJUR}, mouvements d'affaires \texttt{MVTAFF\_STABILITE\_2T\_vs\_12M}, interdit bancaire professionnel \texttt{CODITDBDF\_PRO}, flux professionnels \texttt{CRTOC\_TOK\_0010}), structurellement absentes pour une clientèle de particuliers. D'autres variables, très manquantes mais informatives, sont gardées : le rapport entre solde moyen et épargne (\texttt{RATIO\_SOLDE\_MOYEN\_SUR\_EPARGNE}, manquant pour 26\,\% des dossiers de \SB, faute d'épargne) ou la part de jours débiteurs non autorisés (\texttt{RATIO\_NBJDEB\_NONAUTO\_SUR\_NBJDEB}, manquante pour 70\,\% des dossiers de \SM, faute de jours débiteurs).\\
 
-Si une variable n'a aucune valeur manquante en apprentissage, une règle fixée à l'avance traite le cas où une valeur manquerait plus tard (sur l'OOT par exemple) : la valeur manquante est rattachée à la \textbf{classe la plus risquée} de la variable, par prudence.
+Si une variable n'a aucune valeur manquante en apprentissage, une règle fixée à l'avance traite le cas où une valeur manquerait plus tard (sur l'OOT) : la valeur manquante est rattachée à la \textbf{classe la plus risquée} de la variable, par prudence.
 
 \subsection{Valeurs extrêmes et valeurs impossibles}\label{sec:impossibles}
 
-Les \textbf{valeurs extrêmes plausibles ne sont pas écrêtées} : toutes les variables numériques sont ensuite découpées en classes (section~\ref{sec:discretisation}), et une valeur extrême tombe simplement dans la classe de bord, sans effet de levier sur le modèle. Les \textbf{valeurs impossibles par définition} sont en revanche neutralisées (tableau~\ref{tab:impossibles}) :
+Les \textbf{valeurs extrêmes plausibles ne sont pas écartées} : toutes les variables numériques sont ensuite découpées en classes (section~\ref{sec:discretisation}), et une valeur extrême tombe simplement dans la classe de bord, sans effet de levier sur le modèle. Les \textbf{valeurs impossibles par définition} sont en revanche neutralisées (tableau~\ref{tab:impossibles}) :
 \begin{itemize}
     \item \textbf{Âge supérieur à 110 ans, ancienneté supérieure à l'âge, part de l'épargne dans les avoirs hors de $[0\,;\,1]$ :} quelques dossiers, aucun défaut ; ces valeurs sont remplacées par une valeur manquante.
     \item \textbf{Ancienneté du retour au sain négative} (\texttt{anciennete\_jour\_sain\_M0} $< 0$) : le retour au sain est daté juste \textit{après} la date d'observation. Ces dossiers sont plus de huit fois plus risqués que la moyenne (7,3\,\% de défaut) : la valeur n'est donc pas une erreur à neutraliser, mais un retour au sain tout juste acquis. Elle est ramenée à 0, ce qui place ces dossiers parmi les retours au sain les plus récents.
@@ -736,7 +736,7 @@ Toutes les variables candidates sont \textbf{discrétisées} avant la modélisat
 
 \subsection{Du découpage fin au découpage final}
 
-Le cours recommande de partir d'un \textbf{découpage fin}, puis de fusionner des classes voisines jusqu'à respecter des règles de robustesse. Le découpage fin conditionne le résultat : les fusions peuvent réunir deux classes, mais jamais déplacer une borne. Plutôt que d'imposer une seule méthode, nous en construisons trois pour chaque variable numérique comptant plus de dix valeurs distinctes, puis nous retenons, variable par variable, celle qui donne le meilleur découpage final.
+Le cours recommande de partir d'un \textbf{découpage fin}, puis de fusionner des classes voisines jusqu'à respecter des règles de robustesse. Le découpage fin conditionne le résultat : les fusions peuvent réunir deux classes, mais jamais déplacer une borne. Plutôt que d'imposer une seule méthode, nous en construisons trois pour chaque variable numérique comptant plus de dix valeurs distinctes, puis nous retenons, variable par variable, celle qui donne le meilleur découpage final.\\
 \begin{itemize}
     \item \textbf{Quantiles :} la variable est coupée en vingt classes de même effectif, sans regarder la cible. C'est la méthode de base du cours : simple, reproductible et insensible aux valeurs extrêmes. Elle ignore en revanche où le risque change : une coupure utile peut tomber au milieu d'une classe, et une zone où le risque varie beaucoup sur peu de dossiers n'obtient qu'une seule classe. Quand une même valeur concentre beaucoup de dossiers (un solde nul, par exemple), plusieurs quantiles se confondent et la variable compte moins de vingt classes.
     \item \textbf{Arbre de décision univarié :} un arbre de classification (CART) explique le défaut par la seule variable. Il place ses coupures là où la séparation entre défauts et sains est la plus nette, dans la limite de vingt feuilles qui contiennent chacune au moins la moitié de la part minimale d'une classe finale (2,5\,\% des dossiers, 4\,\% en \SM). Ses bornes suivent donc le risque plutôt que l'effectif. En contrepartie, l'arbre procède pas à pas : la première coupure choisie conditionne les suivantes, et rien n'impose que le risque varie dans un seul sens, si bien que les fusions doivent parfois corriger des inversions.
@@ -744,22 +744,7 @@ Le cours recommande de partir d'un \textbf{découpage fin}, puis de fusionner de
     \item \textbf{Modalités brutes :} les variables qualitatives et les variables numériques à au plus dix valeurs (indicateurs, petits compteurs) partent d'une classe par modalité. Les modalités qualitatives, qui n'ont pas d'ordre naturel, sont d'abord triées par taux de défaut.
 \end{itemize}
 
-\begin{table}[H]
-\centering
-\small
-\caption{Les quatre découpages fins}
-\label{tab:decoupages_fins}
-\begin{tabularx}{\textwidth}{lXXX}
-\toprule
-\textbf{Méthode} & \textbf{Bornes placées selon} & \textbf{Atout} & \textbf{Limite} \\
-\midrule
-Quantiles & l'effectif & simple, n'utilise pas la cible & ignore où le risque change \\
-Arbre univarié & la séparation entre défauts et sains & bornes là où le risque change & choix pas à pas, inversions possibles \\
-XGBoost univarié & les paliers d'un risque prédit monotone & monotone dès le départ, fin là où le risque varie & bornes moins faciles à justifier \\
-Modalités brutes & les valeurs observées & aucune information perdue au départ & réservé aux variables à peu de valeurs \\
-\bottomrule
-\end{tabularx}
-\end{table}
+
 
 Chaque découpage fin est ensuite regroupé par la \textbf{même procédure}, qui fusionne pas à pas deux classes voisines :
 \begin{enumerate}
@@ -1076,6 +1061,7 @@ Le stepwise par ordre de liaison retient d'abord douze variables, mais le regrou
 Le socle compte onze variables, enrichi de deux (le nombre de jours débiteurs et le ratio d'écritures). Le découpage fin gagne 0,20 point de Gini en validation croisée, juste au seuil de 0,2 point : la variante L4 est retenue, avec 13 variables et 22 coefficients, la grille la plus longue. La variable de segmentation, pourtant candidate, n'entre pas : une fois connus le solde minimum, l'épargne, les arriérés et le découvert, savoir à quel segment appartient le client n'apporte plus d'information. Le modèle unique retient en revanche des variables absentes des grilles par segment, comme l'ancienneté de la relation, le hors-bilan ou le nombre de cartes à débit différé : sur une population plus large, il a besoin de variables plus générales. La comparaison de ses performances avec celles des modèles par segment est faite en section~\ref{sec:modele_unique}.
 
 % =================================================================
+\newpage
 \section{Analyse des performances}                              % ~3 p.
 % ch. 5.3 : Gini, KS ; incertitude du Gini (IC 95 %)
 
