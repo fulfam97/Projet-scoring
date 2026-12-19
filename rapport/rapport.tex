@@ -629,6 +629,19 @@ L'échantillon \textbf{Out-of-Time} ne remplace pas le test. Observé en décemb
 
 Cette section décrit la préparation des variables, appliquée à l'identique aux trois segments et au modèle unique (\SU), présenté comme référence. Elle procède en trois temps : une \textbf{pré-sélection} qui écarte les variables inutilisables, un \textbf{nettoyage} des valeurs impossibles, puis la \textbf{construction} de variables de synthèse. Toutes les règles sont fixées à l'avance et apprises sans la cible, sauf l'IV qui sert à repérer les variables non discriminantes.
 
+\subsection{Analyses univariées}
+
+Avant toute sélection, chaque variable est décrite par sa distribution et par son taux de défaut par tranche. Les variables de solde sont très asymétriques, et les variables d'arriérés et d'incidents sont concentrées sur une modalité. La figure~\ref{fig:univariee_SB} en donne trois exemples sur \SB{}. Le taux de défaut de \texttt{MINSOLDE\_PAR} passe de 4,1\,\% dans le premier décile à moins de 0,2\,\% à partir du sixième. \texttt{ARR\_GDT} est nul pour 90\,\% des dossiers (0,5\,\% de défaut), et le défaut croît avec le montant au-delà, jusqu'à 16,9\,\% dans le dernier quartile des valeurs non nulles. La modalité \texttt{0002} de \texttt{CODITDBDF\_PAR} ne concerne que 0,6\,\% des dossiers mais présente un taux de défaut de 16,5\,\%, contre 1,1\,\%. Les mêmes analyses pour \SA, \SM{} et \SU{} figurent en annexe~\ref{ann:figures}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{univariee_SB_MINSOLDE_PAR.png}\\[2mm]
+\includegraphics[width=0.85\textwidth]{univariee_SB_ARR_GDT.png}\\[2mm]
+\includegraphics[width=0.85\textwidth]{univariee_SB_CODITDBDF_PAR.png}
+\caption{Analyses univariées de trois variables de \SB{} (base de développement)}
+\label{fig:univariee_SB}
+\end{figure}
+
 \subsection{Pré-sélection des variables}
 
 Pour chaque segment, les variables explicatives analysées (160, et 308 pour \SM, qui dispose en plus des 148 versions \texttt{\_min} et \texttt{\_max} propres aux dossiers joints) reçoivent un statut selon des règles appliquées dans l'ordre suivant :
@@ -714,17 +727,6 @@ Ancienneté du retour au sain $< 0$ & 756 (64) & 432 (29) & 263 (13) & 1\,451 (1
 \bottomrule
 \end{tabular}
 \end{table}
-
-Les variables de solde sont très asymétriques, et les variables d'arriérés et d'incidents sont concentrées sur une modalité. La figure~\ref{fig:univariee_SB} en donne trois exemples sur \SB{}. Le taux de défaut de \texttt{MINSOLDE\_PAR} passe de 4,1\,\% dans le premier décile à moins de 0,2\,\% à partir du sixième. \texttt{ARR\_GDT} est nul pour 90\,\% des dossiers (0,5\,\% de défaut), et le défaut croît avec le montant au-delà, jusqu'à 16,9\,\% dans le dernier quartile des valeurs non nulles. La modalité \texttt{0002} de \texttt{CODITDBDF\_PAR} ne concerne que 0,6\,\% des dossiers mais présente un taux de défaut de 16,5\,\%, contre 1,1\,\%. Les mêmes analyses pour \SA, \SM{} et \SU{} figurent en annexe~\ref{ann:figures}.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{univariee_SB_MINSOLDE_PAR.png}\\[2mm]
-\includegraphics[width=0.85\textwidth]{univariee_SB_ARR_GDT.png}\\[2mm]
-\includegraphics[width=0.85\textwidth]{univariee_SB_CODITDBDF_PAR.png}
-\caption{Analyses univariées de trois variables de \SB{} (base de développement)}
-\label{fig:univariee_SB}
-\end{figure}
 
 \subsection{Construction de variables}
 
