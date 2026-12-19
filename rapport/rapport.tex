@@ -141,7 +141,6 @@ D0 à D7 & découpages candidats étudiés pour la segmentation (D0 : aucune seg
 \end{tabularx}
 \end{table}
 
-
 \begin{table}[H]
 \centering
 \small
@@ -198,7 +197,6 @@ Classe jamais observée & points de la classe la plus risquée de la variable \\
 \end{center}
 
 \vspace{1.5cm}
-
 
 \vspace*{\fill}                % centrage vertical (bas)
 \newpage
@@ -637,31 +635,16 @@ Pour chaque segment, les variables explicatives analysées (160, et 308 pour \SM
     \item \textbf{Non discriminante :} IV inférieure à 0,02 (seuil de Siddiqi), calculée sur un découpage fin en dix tranches.
     \item \textbf{Redondante :} corrélation de Spearman d'au moins 0,80 en valeur absolue avec une variable d'IV plus élevée, qui est seule conservée.
 \end{itemize}
-Les variables restantes sont \textbf{candidates}. Deux signalements les accompagnent : une IV supérieure à 0,5, seuil au-delà duquel Siddiqi recommande de vérifier l'absence de fuite d'information, et une modalité rare mais très risquée, à surveiller au découpage (tableau~\ref{tab:preselection} ; détail en annexe~\ref{ann:preselection}).
+Les variables restantes sont \textbf{candidates}. Deux signalements les accompagnent : une IV supérieure à 0,5, seuil au-delà duquel Siddiqi recommande de vérifier l'absence de fuite d'information, et une modalité rare mais très risquée, à surveiller au découpage (figure~\ref{fig:selection_variables} ; détail en annexe~\ref{ann:preselection}).
 
-\begin{table}[H]
+La figure~\ref{fig:selection_variables} résume tout le parcours des variables, de la pré-sélection à la grille (la discrétisation est décrite en section~\ref{sec:discretisation}) : 160 variables analysées en \SB{} (308 en \SM) aboutissent à 8 à 13 variables par grille. \SA{} perd surtout des variables quasi constantes, faute de crédit ; \SM{} perd surtout des variables redondantes, ses versions \texttt{\_min}, \texttt{\_max} et médiane d'une même grandeur.
+
+\begin{figure}[H]
 \centering
-\caption{Statut des variables à l'issue de la pré-sélection}
-\label{tab:preselection}
-\small
-\begin{tabular}{lrrrr}
-\toprule
-\textbf{Statut} & \textbf{\SA} & \textbf{\SB} & \textbf{\SM} & \textbf{\SU{} (réf.)} \\
-\midrule
-Variables analysées & 160 & 160 & 308 & 160 \\
-\midrule
-Écartée : quasi constante & 76 & 59 & 91 & 54 \\
-Écartée : redondante & 27 & 21 & 102 & 26 \\
-Écartée : non discriminante & 6 & 20 & 28 & 19 \\
-Écartée : trop de manquants & 4 & 4 & 6 & 4 \\
-Écartée : forte cardinalité & 2 & 2 & 3 & 5 \\
-\midrule
-\textbf{Candidates} & \textbf{45} & \textbf{54} & \textbf{78} & \textbf{52} \\
-\quad dont IV $> 0{,}5$ (fuite à vérifier) & 8 & 20 & 25 & 14 \\
-\quad dont modalité rare à surveiller & 1 & 7 & 12 & 7 \\
-\bottomrule
-\end{tabular}
-\end{table}
+\includegraphics[width=\textwidth]{selection_variables.png}
+\caption{Sélection des variables : nombre de variables à chaque étape (à gauche) et motif d'exclusion (à droite), par modèle}
+\label{fig:selection_variables}
+\end{figure}
 
 Les écarts entre segments s'expliquent par leur nature :
 \begin{itemize}
@@ -764,8 +747,6 @@ Le cours recommande de partir d'un \textbf{découpage fin}, puis de fusionner de
     \item \textbf{Modalités brutes :} les variables qualitatives et les variables numériques à au plus dix valeurs (indicateurs, petits compteurs) partent d'une classe par modalité. Les modalités qualitatives, qui n'ont pas d'ordre naturel, sont d'abord triées par taux de défaut.
 \end{itemize}
 
-
-
 Chaque découpage fin est ensuite regroupé par la \textbf{même procédure}, qui fusionne pas à pas deux classes voisines :
 \begin{enumerate}
     \item \textbf{Effectif :} tant qu'une classe contient moins de 5\,\% des dossiers (8\,\% en \SM) ou moins de défauts que le minimum du segment (15 en \SA, 20 en \SB{} et pour \SU, 10 en \SM), la plus petite est fusionnée avec la voisine dont le taux de défaut est le plus proche. \SM, avec 199 défauts d'apprentissage, combine ainsi des classes plus larges et un seuil de défauts plus bas.
@@ -835,39 +816,13 @@ $]19\,;\,+\infty[$ & 10\,942 & 12,3\,\% & 5,92\,\% & $-1{,}62$ & 6,09\,\% & $-1{
 
 La figure~\ref{fig:exemple_stabilite} montre la même variable dans le modèle final, où la régression a fusionné les deux premières classes (section~\ref{sec:modele}). L'ordre des trois classes est le même chaque mois, sur l'apprentissage comme sur le test, et la répartition de la population ne bouge pas. Sur le test, le taux de la classe la plus risquée varie davantage d'un mois à l'autre (de 5,2 à 7,6\,\%), mais reste plus de trois fois supérieur à celui de la classe intermédiaire. Les mêmes graphiques sont donnés pour toutes les variables des quatre grilles en annexe~\ref{ann:stabilite}.
 
-
 \subsection{Arrondi des bornes}
 
 Pour rendre la grille lisible par un opérationnel, chaque borne numérique est arrondie à \textbf{deux chiffres significatifs} (par exemple 29,4 devient 29). L'arrondi n'est accepté que s'il ne dégrade rien : stabilité mensuelle en risque et en volume maintenue, ordre des classes conservé sur le test et au moins 95\,\% de l'IV de test initiale. Il est accepté pour 13 variables sur 14 en \SA, 26 sur 30 en \SB, 28 sur 32 en \SM{} et 17 sur 20 pour \SU ; les autres gardent leurs bornes d'origine.
 
 \subsection{Redondances et sélection des variables à modéliser}
 
-Deux variables découpées peuvent porter la même information sans être corrélées au sens de Spearman, par exemple deux ratios construits sur le même dénominateur. Le contrôle est donc refait \textbf{après} la discrétisation, par le V de Cramér entre classes. Les variables valides (au moins deux classes, stables chaque mois, ordre conservé sur le test) sont parcourues par IV d'apprentissage décroissante. Une variable est écartée si son V de Cramér dépasse 0,70 avec une variable déjà retenue. Cette sélection ne s'appuie que sur l'apprentissage. Le tableau~\ref{tab:selection_binning} en donne le bilan ; la liste des variables retenues, avec leur méthode, leurs classes, leur IV et leur PSI, figure en annexe~\ref{ann:discretisation}.
-
-\begin{table}[H]
-\centering
-\small
-\caption{Bilan de la discrétisation et de la sélection}
-\label{tab:selection_binning}
-\begin{tabular}{lrrrr}
-\toprule
-\textbf{Statut} & \textbf{\SA} & \textbf{\SB} & \textbf{\SM} & \textbf{\SU{} (réf.)} \\
-\midrule
-Variables discrétisées & 37 & 45 & 69 & 44 \\
-\midrule
-\quad Écartée : une seule classe & 8 & 2 & 19 & 2 \\
-\quad Écartée : instable dans le temps & 1 & 0 & 0 & 0 \\
-\quad Écartée : ordre non conservé sur le test & 0 & 0 & 2 & 0 \\
-\quad Écartée : redondante & 6 & 7 & 11 & 8 \\
-\midrule
-\textbf{Retenues pour la modélisation} & \textbf{22} & \textbf{36} & \textbf{37} & \textbf{34} \\
-\quad dont IV d'apprentissage $> 0{,}5$ & 5 & 19 & 20 & 15 \\
-\quad nombre moyen de classes & 2,6 & 3,1 & 2,7 & 3,0 \\
-\quad IV d'apprentissage médiane & 0,28 & 0,55 & 0,58 & 0,37 \\
-\quad PSI mensuel maximal & 0,008 & 0,010 & 0,039 & 0,011 \\
-\bottomrule
-\end{tabular}
-\end{table}
+Deux variables découpées peuvent porter la même information sans être corrélées au sens de Spearman, par exemple deux ratios construits sur le même dénominateur. Le contrôle est donc refait \textbf{après} la discrétisation, par le V de Cramér entre classes. Les variables valides (au moins deux classes, stables chaque mois, ordre conservé sur le test) sont parcourues par IV d'apprentissage décroissante. Une variable est écartée si son V de Cramér dépasse 0,70 avec une variable déjà retenue. Cette sélection ne s'appuie que sur l'apprentissage. La figure~\ref{fig:selection_variables} en donne le bilan ; la liste des variables retenues, avec leur méthode, leurs classes, leur IV et leur PSI, figure en annexe~\ref{ann:discretisation}.
 
 Les variables retenues ont deux à cinq classes, trois en moyenne : le regroupement est sévère, mais c'est le prix de la stabilité mensuelle exigée par le cours. Toutes sont stables, avec un PSI mensuel au plus de 0,039, loin du seuil de 0,10. Aucune n'a été écartée comme non discriminante : la pré-sélection avait déjà retiré les variables d'IV inférieure à 0,02.
 
@@ -879,15 +834,6 @@ Les variables retenues ont deux à cinq classes, trois en moyenne : le regroupem
 \end{figure}
 
 La figure~\ref{fig:cramer_SB} montre ce contrôle en \SB. Les redondances viennent de variables construites sur la même information : le nombre de fenêtres d'arriérés et la tendance des arriérés, les ratios rapportés à l'épargne, ou l'engagement sur le compte courant et le hors-bilan. La grande majorité des paires reste sous 0,4. Les matrices des autres modèles figurent en annexe~\ref{ann:figures}.\\
-
-La figure~\ref{fig:selection_variables} résume tout le parcours des variables, de la pré-sélection à la grille : 160 variables analysées en \SB{} (308 en \SM) aboutissent à 8 à 13 variables par grille. \SA{} perd surtout des variables quasi constantes, faute de crédit ; \SM{} perd surtout des variables redondantes, ses versions \texttt{\_min}, \texttt{\_max} et médiane d'une même grandeur.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{selection_variables.png}
-\caption{Sélection des variables : nombre de variables à chaque étape (à gauche) et motif d'exclusion (à droite), par modèle}
-\label{fig:selection_variables}
-\end{figure}
 
 \subsection{Lecture par segment}
 
@@ -1377,7 +1323,6 @@ Le XGBoost reste utile comme \textbf{étalon} et comme \textbf{guide} : son impo
 % À compléter : reprise du travail d'Anis sur la première version du modèle SM (test de DeLong,
 % variantes de boosting évaluées en validation croisée à 5 plis) et des essais de réglage de Cheikna (SA).
 
-
 % =================================================================
 \section{Mise en classe et échelle maître}\label{sec:chr}
 
@@ -1750,7 +1695,6 @@ Les tableaux de cette annexe détaillent la pré-sélection décrite en section~
 \end{tabular}
 \note{« une classe » : la discrétisation n'a pu former qu'une seule classe (variable trop rare dans le segment) ; « redondante » : V de Cramér supérieur à 0,70 avec une variable d'IV plus élevée.}
 \end{table}
-
 
 \section{Discrétisation : variables retenues par segment}\label{ann:discretisation}
 
@@ -2585,7 +2529,6 @@ XGBoost WOE & 34 & 0,837 & 0,817 & 0,842 & 0,220 & 0,703 \\
 \bottomrule
 \end{tabular}
 \end{table}
-
 
 \section{Dictionnaire des variables retenues}
 \section{Grilles de score complètes}\label{ann:grilles}
