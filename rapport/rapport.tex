@@ -821,6 +821,16 @@ $]19\,;\,+\infty[$ & 10\,942 & 12,3\,\% & 5,92\,\% & $-1{,}62$ & 6,09\,\% & $-1{
 \end{tabular}
 \end{table}
 
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SB_TX_UTIL_DAV.png}
+\caption{\texttt{TX\_UTIL\_DAV} en \SB{} dans le modèle final : taux de défaut mensuel par classe (courbes) et part de la population (barres), apprentissage et test}
+\label{fig:exemple_stabilite}
+\end{figure}
+
+La figure~\ref{fig:exemple_stabilite} montre la même variable dans le modèle final, où la régression a fusionné les deux premières classes (section~\ref{sec:modele}). L'ordre des trois classes est le même chaque mois, sur l'apprentissage comme sur le test, et la répartition de la population ne bouge pas. Sur le test, le taux de la classe la plus risquée varie davantage d'un mois à l'autre (de 5,2 à 7,6\,\%), mais reste plus de trois fois supérieur à celui de la classe intermédiaire. Les mêmes graphiques sont donnés pour toutes les variables des quatre grilles en annexe~\ref{ann:stabilite}.
+
+
 \subsection{Arrondi des bornes}
 
 Pour rendre la grille lisible par un opérationnel, chaque borne numérique est arrondie à \textbf{deux chiffres significatifs} (par exemple 29,4 devient 29). L'arrondi n'est accepté que s'il ne dégrade rien : stabilité mensuelle en risque et en volume maintenue, ordre des classes conservé sur le test et au moins 95\,\% de l'IV de test initiale. Il est accepté pour 13 variables sur 14 en \SA, 26 sur 30 en \SB, 28 sur 32 en \SM{} et 17 sur 20 pour \SU ; les autres gardent leurs bornes d'origine.
@@ -1148,40 +1158,435 @@ Nous conservons donc la segmentation D4, conformément au critère annoncé, mai
 % CHR 0,488 → 0,609, échelle maître du portefeuille 0,721 → 0,746
 
 % =================================================================
-\section{Élaboration de la grille de score}                     % ~2 p.
-% ch. 6 : Factor = PDO / ln 2, Offset = 600 − Factor · ln 50 ; points par modalité
-% grilles complètes en annexe
+\section{Élaboration de la grille de score}\label{sec:grille}
 
-\subsection{Grilles PDO par segment}
-% étendue des scores, arrondi des points sans perte de Gini
+La régression logistique donne, pour chaque dossier, une probabilité de défaut. Pour l'usage opérationnel, elle est traduite en une \textbf{grille de score} : chaque classe de chaque variable reçoit un nombre entier de points, et le score d'un client est la somme des points de ses classes. Un chargé de clientèle peut ainsi recalculer le score à la main et voir d'où vient une note basse. Les quatre modèles suivent la même convention (tableau~\ref{tab:conventions}) : \textbf{méthode PDO}, avec un score de 600 pour une cote de 50 contre 1 et 20 points pour doubler la cote ; un score élevé signale un risque faible.
+
+\subsection{Méthode PDO}
+
+La régression logistique modélise le logarithme de la cote, $\ln\big(P(\text{sain}) / P(\text{défaut})\big) = -(\beta_0 + \sum_j \beta_j)$, comme une somme de coefficients. La méthode PDO (\textit{Points to Double the Odds}) en fait une échelle de points par une transformation affine :
+\[
+\text{Score} = \text{Offset} + \text{Factor} \times \ln(\text{cote}), \qquad \text{Factor} = \frac{\text{PDO}}{\ln 2} = 28,85, \qquad \text{Offset} = 600 - \text{Factor} \times \ln 50 = 487,1.
+\]
+Chaque classe reçoit $-\text{Factor} \times \beta$ points, auxquels s'ajoute une part égale de $\text{Offset} - \text{Factor} \times \beta_0$, répartie entre les $k$ variables du modèle :
+\[
+\text{Points}_{\text{classe}} = -\text{Factor} \times \beta_{\text{classe}} + \frac{\text{Offset} - \text{Factor} \times \beta_0}{k}.
+\]
+La classe de référence ($\beta = 0$) reçoit donc le même nombre de points dans toutes les variables d'un modèle, et chaque classe plus risquée en perd d'autant plus que son coefficient est élevé. Les points sont arrondis à l'entier. Le score se relit directement en probabilité du modèle : un score de 600 correspond à une cote de 50, soit une PD de 1,96\,\%, et chaque tranche de 20 points divise la cote par deux quand on descend (580 : 3,8\,\% ; 620 : 0,99\,\%). Cette PD est celle du modèle sur l'échantillon de développement : elle ordonne les dossiers mais n'est pas calibrée (section~\ref{sec:intro}).
+
+\subsection{Grilles obtenues}
+
+Le tableau~\ref{tab:grilles} résume les quatre grilles ; la grille \SA, la plus courte, est donnée en entier au tableau~\ref{tab:grille_SA}, et les quatre grilles complètes figurent en annexe~\ref{ann:grilles}.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Grilles PDO des quatre modèles}
+\label{tab:grilles}
+\begin{tabular}{lrrrr}
+\toprule
+ & \textbf{\SA} & \textbf{\SB} & \textbf{\SM} & \textbf{\SU{} (réf.)} \\
+\midrule
+Variables & 8 & 11 & 11 & 13 \\
+Points de chaque classe de référence & 90 & 66 & 67 & 57 \\
+Score possible (pire et meilleur profil) & 501 à 720 & 445 à 726 & 461 à 737 & 427 à 741 \\
+Score observé sur le test & 515 à 720 & 456 à 726 & 485 à 737 & 446 à 741 \\
+\quad PD du modèle au score le plus bas & 38\,\% & 81\,\% & 71\,\% & 89\,\% \\
+\quad PD du modèle au score le plus haut & 0,03\,\% & 0,03\,\% & 0,02\,\% & 0,02\,\% \\
+\midrule
+Gini de test, probabilité du modèle & 0,735 & 0,831 & 0,840 & 0,831 \\
+Gini de test, grille PDO arrondie & 0,735 & 0,831 & 0,840 & 0,831 \\
+Gini de test, grille normalisée arrondie & 0,735 & 0,831 & 0,840 & 0,831 \\
+\midrule
+Premier décile de score (test) : taux de défaut & 3,5\,\% & 8,9\,\% & 3,8\,\% & 6,4\,\% \\
+\quad part des défauts du segment & 62\,\% & 72\,\% & 79\,\% & 73\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Plusieurs constats ressortent :
+\begin{itemize}
+    \item \textbf{L'arrondi ne coûte rien :} le Gini de la grille en points entiers ne s'écarte de celui de la probabilité que de 0,03 point au plus. Les ex-aequo créés par l'arrondi ne touchent que des dossiers de risque quasi identique.
+    \item \textbf{Les scores couvrent environ 220 à 310 points}, selon le nombre de variables : de 501 à 720 en \SA, avec 8 variables, jusqu'à 427 à 741 pour le modèle unique, qui en compte 13. Le meilleur profil a une PD du modèle de quelques centièmes de pour cent ; le pire dépasse 30\,\%.
+    \item \textbf{Le risque se concentre en bas de l'échelle :} le premier décile de score (figure~\ref{fig:grille_deciles}) réunit de 62\,\% (\SA) à 79\,\% (\SM) des défauts du test, avec un taux de défaut de 3,5\,\% à 8,9\,\%. Au-delà du troisième décile, les défauts sont trop rares pour que l'ordre se lise décile par décile ; c'est le rôle des classes homogènes de risque de regrouper ces dossiers (section~\ref{sec:chr}).
+    \item \textbf{Beaucoup de dossiers ont le score maximal :} un client sans aucun signal de risque cumule toutes les classes de référence. C'est le cas d'environ 10\,\% des dossiers de test en \SB{} et de plus de 20\,\% en \SM, où presque toutes les variables n'ont que deux classes. Le score ne les distingue pas entre eux, ce qui est cohérent avec leur très faible taux de défaut.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{grille_distributions.png}
+\caption{Distribution du score PDO des sains et des défauts sur le test, par modèle}
+\label{fig:grille_distributions}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{grille_deciles.png}
+\caption{Taux de défaut par décile de score sur le test (décile 1 : scores les plus bas)}
+\label{fig:grille_deciles}
+\end{figure}
+
+Les distributions du score (figure~\ref{fig:grille_distributions}) montrent la séparation obtenue : les défauts se concentrent sous 620 points environ, les sains au-dessus de 650. Leur aspect en dents de scie vient de la grille elle-même : avec deux à quatre classes par variable, le score ne prend qu'un nombre limité de valeurs, surtout en \SA{} et en \SM. Le recouvrement des deux distributions entre 600 et 650 points correspond à la zone où le modèle hésite.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Grille de score du modèle \SA}
+\label{tab:grille_SA}
+\begin{tabular}{llrrr}
+\toprule
+\textbf{Variable} & \textbf{Classe} & \textbf{Coefficient} & \textbf{Points PDO} & \textbf{Points normalisés} \\
+\midrule
+\texttt{MINSOLDE\_PAR} & $]63\,000\,;\,+\infty[$ & réf. & 90 & 113 \\
+ & $]-330\,;\,63\,000]$ & 0,845 & 66 & 1 \\
+ & $]-\infty\,;\,-330]$ & 0,852 & 65 & 0 \\
+\addlinespace[2pt]
+\texttt{anciennete\_jour\_sain\_M0} & $]1\,100\,;\,+\infty[$ & réf. & 90 & 154 \\
+ & $]390\,;\,1\,100]$ & 0,369 & 79 & 106 \\
+ & $]-\infty\,;\,390]$ & 1,166 & 56 & 0 \\
+\addlinespace[2pt]
+\texttt{ENCOURS\_PAR} & $]56\,000\,;\,+\infty[$ & réf. & 90 & 120 \\
+ & $]-\infty\,;\,56\,000]$ & 0,905 & 64 & 0 \\
+\addlinespace[2pt]
+\texttt{CAUSE\_SAIN\_M0} & G1 & réf. & 90 & 217 \\
+ & G2 & 1,636 & 43 & 0 \\
+\addlinespace[2pt]
+\texttt{solde\_DAV\_moyen} & $]770\,;\,+\infty[$ & réf. & 90 & 78 \\
+ & $]-\infty\,;\,770]$ & 0,587 & 73 & 0 \\
+\addlinespace[2pt]
+\texttt{CODITDBDF\_PAR} & G1 & réf. & 90 & 152 \\
+ & G2 & 1,146 & 57 & 0 \\
+\addlinespace[2pt]
+\texttt{TX\_UTIL\_DAV} & $]-\infty\,;\,0]$ & réf. & 90 & 58 \\
+ & $]0\,;\,+\infty[$ & 0,439 & 77 & 0 \\
+\addlinespace[2pt]
+\texttt{RATIO\_ECR} & manquant & réf. & 90 & 108 \\
+ & $]-\infty\,;\,0{,}95]$ & 0,784 & 67 & 5 \\
+ & $]0{,}95\,;\,+\infty[$ & 0,818 & 66 & 0 \\
+\midrule
+\textbf{Score} & & & \textbf{501 à 720} & \textbf{0 à 1\,000} \\
+\bottomrule
+\end{tabular}
+\note{G1, G2 : groupes de modalités formés à la discrétisation, G1 étant le moins risqué ; « manquant » : ratio d'écritures non renseigné.}
+\end{table}
+
+La grille \SA{} se lit ainsi : un client qui se trouve dans la classe de référence de chaque variable (cause du retour au sain du groupe G1, retour au sain depuis plus de trois ans, encours supérieur à 56\,000, solde minimum supérieur à 63\,000, etc.) cumule les 720 points du meilleur profil. Une cause du retour au sain du groupe G2 lui en retire 47 à lui seul, soit plus de deux fois le PDO : la cote est divisée par cinq, ce que donnait déjà l'odds ratio de 5,1 (section~\ref{sec:modele}). On retrouve aussi dans la grille les classes voisines aux coefficients proches signalées en section~\ref{sec:modele} : les deux classes risquées du solde minimum valent 66 et 65 points.
 
 \subsection{Comparaison avec la grille normalisée}
-% ch. 6.3–6.4 : même ordonnancement, lecture différente
+
+Le cours propose une alternative à la méthode PDO : la \textbf{grille par normalisation des coefficients}. Dans chaque variable, la classe la plus risquée reçoit 0 point et la référence un maximum proportionnel à l'écart de coefficients de la variable ; les maxima sont mis à l'échelle pour que le meilleur profil totalise 1\,000 points. Les deux grilles sont construites à partir des mêmes coefficients (dernière colonne des tableaux de grille) :
+\begin{itemize}
+    \item \textbf{Même ordonnancement :} les deux grilles sont des transformations affines du même score linéaire, si bien que seuls les arrondis les distinguent. Leurs Gini de test sont égaux à 0,03 point près (tableau~\ref{tab:grilles}).
+    \item \textbf{Lecture du niveau de risque :} la grille PDO a une unité fixe, commune aux quatre modèles : 20 points de moins doublent la cote, et un score se convertit en probabilité. La grille normalisée n'a pas cette propriété : 100 points ne représentent pas le même écart de risque d'un modèle à l'autre.
+    \item \textbf{Lecture du poids des variables :} la grille normalisée montre en revanche immédiatement la part de chaque variable dans l'étendue du score. La variable la plus lourde pèse de 13 à 22\,\% des 1\,000 points (figure~\ref{fig:grille_poids}) : \texttt{CAUSE\_SAIN\_M0} en \SA (21,7\,\%), \texttt{ARR\_GDT} en \SB (13,1\,\%), \texttt{MINSOLDE\_PAR\_min} en \SM (20,6\,\%) et \texttt{ARR\_GDT} en \SU (14,6\,\%). Dans la grille PDO, toutes les classes de référence ont le même nombre de points, ce qui peut laisser croire à tort que les variables pèsent autant ; leur poids se lit dans l'écart entre la référence et la classe la plus risquée.
+\end{itemize}
+Nous retenons la \textbf{grille PDO} comme grille de référence : son unité fixe permet de comparer les scores des trois segments et du modèle unique, et de les relier à une probabilité, ce que demandent la mise en classe et l'échelle maître. La grille normalisée est fournie en complément, pour l'interprétation du poids des variables.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{grille_poids_variables.png}
+\caption{Poids des variables dans la grille normalisée : points de la classe de référence, en part des 1\,000 points du meilleur profil}
+\label{fig:grille_poids}
+\end{figure}
+
+La figure~\ref{fig:grille_poids} confirme le socle commun décrit en section~\ref{sec:modele} : l'interdit bancaire, les arriérés et le solde minimum figurent parmi les variables les plus lourdes de presque toutes les grilles. Les poids sont plus concentrés en \SA{} et en \SM{} (la première variable y pèse plus de 20\,\%) qu'en \SB{} et pour le modèle unique, où ils s'étalent entre 4 et 15\,\%.
 
 % =================================================================
-\section{Modèles challengers}                                   % ~2 p.
-% ch. 5.2 : modèle concurrent obligatoire, jamais retenu comme final
-% tableau : logit vs challenger par segment
-%   SA : XGBoost 0,723 en test (+5,7 points)
-%   SB : XGBoost 0,862 en test (+3,3 points, écart significatif)
-%   SM : gradient boosting 0,833 en test, mais 0,799 en validation croisée (sur-apprentissage)
-% ce que coûte la grille explicable, et pourquoi le logit est retenu
+\section{Modèles challengers}\label{sec:challengers}
+
+Le cours impose de confronter la régression logistique à au moins un \textbf{modèle concurrent} issu de l'apprentissage automatique. Ce modèle n'est jamais retenu comme modèle final en scoring réglementaire : il sert d'étalon, pour mesurer ce que coûte une grille additive et lisible par rapport à un modèle sans contrainte de forme. Chez nous, il a aussi un second rôle : son importance par permutation guide l'enrichissement de la sélection et le choix des variables redécoupées finement (section~\ref{sec:modele}).
+
+\subsection{Modèle concurrent retenu}
+
+Le modèle concurrent est un \textbf{XGBoost} estimé sur les \textbf{valeurs brutes} des variables retenues à l'issue de la discrétisation (22 en \SA, 36 en \SB, 37 en \SM{} et 34 pour \SU), c'est-à-dire sans le découpage en classes. Les valeurs manquantes sont laissées telles quelles, XGBoost les traitant nativement ; les variables qualitatives, sans ordre naturel, sont remplacées par le WOE de leur classe. Ses hyperparamètres sont choisis par \textbf{validation croisée à trois plis tirés par client}, sur trente combinaisons (profondeur, pas d'apprentissage, sous-échantillonnage, régularisation) ; le nombre d'arbres est fixé par arrêt anticipé sur l'échantillon de validation. Le test n'intervient dans aucun de ces choix.\\
+
+Ce XGBoost réglé a été retenu comme concurrent à l'issue de la phase de recherche du notebook 3a, qui a confronté cinq modèles d'apprentissage automatique (XGBoost brut, réglé ou non, XGBoost sur WOE, LightGBM et CatBoost ; annexe~\ref{ann:recherche}). Leurs Gini de test sont proches : de 0,851 à 0,863 en \SB{} et de 0,842 à 0,853 pour \SU. En \SA{} et en \SM, les écarts sont plus grands, mais ils tiennent à la faible volumétrie : en \SA, CatBoost et le XGBoost non réglé atteignent 0,793 sur le test pour seulement 0,59 à 0,60 en validation.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Hyperparamètres du XGBoost concurrent (validation croisée à trois plis par client, 30 essais)}
+\label{tab:params_xgb}
+\begin{tabular}{lrrrr}
+\toprule
+ & \textbf{\SA} & \textbf{\SB} & \textbf{\SM} & \textbf{\SU{} (réf.)} \\
+\midrule
+Profondeur maximale & 3 & 6 & 4 & 6 \\
+Pas d'apprentissage & 0,1 & 0,01 & 0,01 & 0,01 \\
+Poids minimal d'une feuille & 5 & 10 & 5 & 10 \\
+Sous-échantillonnage des dossiers & 1,0 & 0,6 & 0,8 & 0,6 \\
+Sous-échantillonnage des variables & 0,5 & 0,7 & 0,7 & 0,7 \\
+Régularisation L2 ($\lambda$) & 1 & 10 & 1 & 10 \\
+Gain minimal d'une coupure ($\gamma$) & 0 & 0,5 & 0 & 0,5 \\
+\midrule
+Gini en validation croisée & 0,682 & 0,859 & 0,814 & 0,834 \\
+Nombre moyen d'arbres & 54 & 678 & 223 & 951 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Les réglages retenus suivent la volumétrie : en \SA, avec 316 défauts d'apprentissage, la validation croisée choisit des arbres peu profonds et une cinquantaine d'arbres seulement ; en \SB{} et pour le modèle unique, plus riches en défauts, des arbres plus profonds, fortement régularisés et nombreux.
+
+\subsection{Comparaison sur le test}
+
+Le tableau~\ref{tab:challengers} compare les deux modèles sur le test. Les intervalles de confiance et l'écart entre les deux modèles sont estimés par \textbf{bootstrap apparié} (1\,000 tirages par client) : à chaque tirage, les deux modèles sont évalués sur les mêmes dossiers, ce qui tient compte de leur corrélation. Un écart est significatif si son intervalle à 95\,\% ne contient pas 0.
+
+\begin{table}[H]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Régression logistique contre XGBoost concurrent sur le test}
+\label{tab:challengers}
+\begin{tabular}{lrrrr}
+\toprule
+ & \textbf{\SA} & \textbf{\SB} & \textbf{\SM} & \textbf{\SU{} (réf.)} \\
+\midrule
+Défauts de test & 133 & 470 & 85 & 688 \\
+\midrule
+Gini, régression logistique & 0,735 & 0,831 & 0,840 & 0,831 \\
+\quad IC à 95\,\% & [0,67\,;\,0,80] & [0,81\,;\,0,86] & [0,78\,;\,0,89] & [0,81\,;\,0,85] \\
+Gini, XGBoost & 0,756 & 0,862 & 0,832 & 0,852 \\
+\quad IC à 95\,\% & [0,70\,;\,0,81] & [0,84\,;\,0,88] & [0,77\,;\,0,89] & [0,83\,;\,0,87] \\
+\textbf{Écart de Gini (points)} & $+2{,}0$ & $\mathbf{+3{,}1}$ & $-0{,}8$ & $\mathbf{+2{,}1}$ \\
+\quad IC à 95\,\% & [$-2{,}2$\,;\,$+6{,}4$] & [$+2{,}2$\,;\,$+4{,}0$] & [$-2{,}8$\,;\,$+1{,}5$] & [$+1{,}2$\,;\,$+3{,}0$] \\
+\quad significatif & non & oui & non & oui \\
+\midrule
+AUC-PR, régression logistique & 0,056 & 0,187 & 0,114 & 0,150 \\
+AUC-PR, XGBoost & 0,171 & 0,338 & 0,120 & 0,283 \\
+\quad écart significatif & oui & oui & non & oui \\
+KS, régression logistique & 0,608 & 0,707 & 0,743 & 0,695 \\
+KS, XGBoost & 0,659 & 0,732 & 0,710 & 0,712 \\
+\bottomrule
+\end{tabular}
+\note{Écart : Gini du XGBoost moins Gini de la régression logistique. AUC-PR : aire sous la courbe précision-rappel, à comparer au taux de défaut du segment (de 0,5 à 1,2\,\%).}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{challengers_roc_pr.png}
+\caption{Courbes ROC (à gauche) et précision-rappel (à droite) sur le test : régression logistique finale et XGBoost concurrent, de haut en bas \SA, \SB, \SM{} et \SU}
+\label{fig:challengers_roc}
+\end{figure}
+
+Les résultats se lisent ainsi (tableau~\ref{tab:challengers}, figure~\ref{fig:challengers_roc}) :
+\begin{itemize}
+    \item \textbf{Sur le Gini, l'écart est modeste :} le XGBoost gagne 3,1 points en \SB{} et 2,1 points pour le modèle unique, deux écarts significatifs ; en \SA, son avance de 2,0 points n'est pas significative avec 133 défauts de test. En \SM, la régression logistique fait même un peu mieux ($-0{,}8$ point, non significatif) : avec 199 défauts d'apprentissage, le gain de souplesse du XGBoost ne compense pas sa variance. Les courbes ROC des deux modèles sont proches ; l'écart se situe dans leur partie gauche, parmi les dossiers jugés les plus risqués.
+    \item \textbf{Sur l'AUC-PR, l'écart est beaucoup plus net :} en \SB, l'AUC-PR passe de 0,187 à 0,338. La courbe précision-rappel montre d'où vient la différence : parmi les dossiers que le XGBoost juge les plus risqués, la part de défauts est bien plus élevée. Le XGBoost isole mieux \textbf{les tout premiers défauts}, ceux que plusieurs signaux combinés désignent ; la régression, qui additionne des effets indépendants, les mélange à des dossiers seulement risqués. Ce gain porte sur une très petite part du portefeuille et se retrouve peu dans le Gini.
+    \item \textbf{Le KS confirme la hiérarchie du Gini :} un à cinq points d'avance pour le XGBoost, sauf en \SM.
+\end{itemize}
+
+\subsection{Ce que coûte la grille explicable}
+
+Pour situer l'origine de l'écart, nous passons du XGBoost à la grille par étapes, en ne changeant qu'un élément à la fois et en mesurant le Gini de test à chaque étape (figure~\ref{fig:challengers_cascade}) :
+\begin{enumerate}
+    \item \textbf{Discrétisation :} le XGBoost est réestimé sur le WOE des classes au lieu des valeurs brutes ;
+    \item \textbf{Sélection :} il ne garde que les variables de la grille ;
+    \item \textbf{Additivité :} il est remplacé par la régression logistique, sur les mêmes classes ;
+    \item \textbf{Arrondi :} la probabilité est remplacée par la grille PDO en points entiers.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{challengers_cascade.png}
+\caption{Cascade de simplification : Gini de test du XGBoost concurrent à la grille PDO arrondie}
+\label{fig:challengers_cascade}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Cascade de simplification : écart de Gini de test à chaque étape (points)}
+\label{tab:cascade}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Étape} & \textbf{\SA} & \textbf{\SB} & \textbf{\SM} & \textbf{\SU{} (réf.)} \\
+\midrule
+XGBoost sur valeurs brutes (Gini) & 0,756 & 0,862 & 0,832 & 0,852 \\
+\midrule
+1. Discrétisation (XGBoost sur WOE) & $+3{,}7$ & $-1{,}2$ & $+0{,}4$ & $-1{,}0$ \\
+2. Sélection (variables de la grille) & $-4{,}1$ & $-1{,}6$ & $-0{,}4$ & $-0{,}5$ \\
+3. Additivité (régression logistique) & $-1{,}6$ & $-0{,}3$ & $+0{,}8$ & $-0{,}6$ \\
+4. Arrondi (grille PDO) & $+0{,}0$ & $-0{,}0$ & $-0{,}0$ & $-0{,}0$ \\
+\midrule
+\textbf{Grille PDO (Gini)} & \textbf{0,735} & \textbf{0,831} & \textbf{0,840} & \textbf{0,831} \\
+\quad écart total & $-2{,}0$ & $-3{,}2$ & $+0{,}8$ & $-2{,}1$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Le tableau~\ref{tab:cascade} montre que la perte vient surtout de la discrétisation et de la sélection, et presque pas de la forme du modèle :
+\begin{itemize}
+    \item \textbf{En \SB{} et pour le modèle unique,} la discrétisation coûte environ un point et la sélection d'un demi-point à un point et demi : les classes larges imposées par la stabilité mensuelle et la restriction à onze ou treize variables effacent une partie de l'information. L'additivité de la régression ne coûte ensuite que 0,3 à 0,6 point.
+    \item \textbf{En \SA,} la discrétisation \textit{améliore} le XGBoost de 3,7 points : sur les valeurs brutes, avec 316 défauts, il sur-apprend des détails que le découpage en classes lisse. La perte vient de la sélection ($-4{,}1$ points), mais la régression ne retient pas plus de variables parce qu'aucune autre ne passe le seuil de gain en validation croisée.
+    \item \textbf{En \SM,} la régression logistique fait mieux que tous les XGBoost : avec 199 défauts, un modèle à 14 coefficients est plus robuste qu'un ensemble de plusieurs centaines d'arbres.
+    \item \textbf{L'arrondi en points ne coûte rien} (moins de 0,03 point, section~\ref{sec:grille}).
+\end{itemize}
+
+\subsection{Pourquoi la régression logistique est retenue}
+
+La grille perd au plus trois points de Gini face au XGBoost, et en gagne un en \SM. En contrepartie, elle apporte ce que le modèle concurrent ne peut pas offrir :
+\begin{itemize}
+    \item \textbf{Explicabilité :} chaque point de la grille se justifie par une classe et un coefficient significatif ; le score d'un client se recalcule à la main et chaque refus s'explique. Le scoring de crédit étant un système à haut risque au sens de l'AI Act, cette transparence est une exigence, pas un confort.
+    \item \textbf{Contrôle :} monotonie des coefficients, stabilité mensuelle de chaque classe et tests statistiques par variable et par modalité (section~\ref{sec:modele}) ; aucun de ces contrôles n'a d'équivalent direct pour un ensemble de centaines d'arbres.
+    \item \textbf{Robustesse :} sur les petits segments, l'avance du XGBoost n'est pas significative (\SA) ou s'inverse (\SM).
+\end{itemize}
+Le XGBoost reste utile comme \textbf{étalon} et comme \textbf{guide} : son importance par permutation a orienté la sélection, et son avance en AUC-PR signale l'information qui reste hors de la grille, dans des combinaisons de signaux que la régression additive ne capte pas. Les croisements de variables testés pour la récupérer (variante L2, annexe~\ref{ann:recherche}) n'ont apporté qu'un gain marginal, insuffisant pour alourdir la grille.
+
+% À compléter : reprise du travail d'Anis sur la première version du modèle SM (test de DeLong,
+% variantes de boosting évaluées en validation croisée à 5 plis) et des essais de réglage de Cheikna (SA).
+
 
 % =================================================================
-\section{Mise en classe et échelle maître}                      % ~3 p.
-% ch. 7
+\section{Mise en classe et échelle maître}\label{sec:chr}
 
-\subsection{Classes homogènes de risque}
-% méthode commune ; puis choix par segment
-% SA (Cheikna) : 4 CHR
-% SB (Maxime) : 6 CHR ; inversion CHR 2/3 sur le test, ordre rétabli sur l'OOT ; variante à 5 CHR
-% SM (Anis) : 4 CHR
-% contrôles : stabilité, homogénéité intra (variable exogène), hétérogénéité inter, perte d'information
+Le score PDO ordonne finement les dossiers, mais l'usage opérationnel et réglementaire demande un nombre réduit de \textbf{classes homogènes de risque (CHR)} : chaque classe regroupe des dossiers de risque comparable et reçoit un taux de défaut unique. Les CHR des quatre modèles sont ensuite placées sur une \textbf{échelle maître} commune, qui permet de comparer le risque d'un client quel que soit son segment. La méthode est la même pour tous les modèles ; elle reprend les règles de la discrétisation, appliquées cette fois au score :
+\begin{itemize}
+    \item \textbf{Volume :} chaque CHR contient au moins 5\,\% des dossiers d'apprentissage et un nombre minimal de défauts (15 en \SA, 20 en \SB{} et pour \SU, 10 en \SM).
+    \item \textbf{Écart de risque :} le taux de défaut d'une CHR dépasse d'au moins 30\,\% celui de la CHR voisine moins risquée, \textbf{chaque mois} de janvier à avril ; les taux croissent donc strictement d'une classe à l'autre.
+    \item \textbf{Stabilité en volume :} la répartition des dossiers entre CHR varie peu d'un mois à l'autre (PSI mensuel inférieur à 0,10).
+\end{itemize}
 
-\subsection{Échelle maître commune}                             % ch. 7.5
-% 6 grades occupés sur l'OOT (G2 à G10), taux strictement croissants (0,11 % à 15,0 %),
-% grades voisins tous séparés ; G2 homogène entre segments (p = 0,96)
-% perte d'information OOT : score 0,772 → CHR 0,743 → échelle maître 0,746
+\subsection{Construction des CHR}
+
+Pour chaque modèle, 32 découpages du score PDO ont été comparés :
+\begin{itemize}
+    \item \textbf{Quantiles puis fusion :} le score est d'abord coupé en 20 ou 30 classes de même effectif, puis les classes voisines sont fusionnées jusqu'à respecter les règles, comme pour la discrétisation des variables (section~\ref{sec:discretisation}).
+    \item \textbf{Ruptures naturelles de Jenks :} de 5 à 12 classes qui minimisent la variance du score à l'intérieur de chaque classe, avec ou sans fusion ultérieure.
+    \item \textbf{Optbinning :} découpage optimal sous contraintes de monotonie et d'effectif, dans six réglages (nombre maximal de classes, défauts minimaux par classe), avec ou sans fusion.
+    \item \textbf{Fusion sous plafond :} fusion qui interdit à une classe de dépasser 40\,\% de la population, pour éviter une première classe trop massive.
+\end{itemize}
+Parmi les découpages qui respectent toutes les règles et dont l'ordre des classes se retrouve sur le test, nous retenons celui qui \textbf{perd le moins de Gini de test} par rapport au score continu. Le test intervient donc dans ce choix ; nous l'avons signalé en section~\ref{sec:echantillons}.
+
+\begin{table}[H]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Construction des CHR : méthode retenue et contrôles}
+\label{tab:chr_synthese}
+\begin{tabular}{lrrrr}
+\toprule
+ & \textbf{\SA} & \textbf{\SB} & \textbf{\SM} & \textbf{\SU{} (réf.)} \\
+\midrule
+Découpages valides & 14 / 32 & 17 / 32 & 23 / 32 & 15 / 32 \\
+Découpage retenu & quantiles & quantiles & optbinning & optbinning \\
+\quad variante & 20 + fusion & 20 + fusion & 10 défauts min. & + fusion \\
+Nombre de CHR & 5 & 6 & 4 & 6 \\
+Part de la plus grande CHR & 44,6\,\% & 53,9\,\% & 65,1\,\% & 33,9\,\% \\
+Défauts minimaux par CHR & 25 & 26 & 10 & 23 \\
+Écart mensuel minimal entre voisines & 48\,\% & 52\,\% & 55\,\% & 35\,\% \\
+PSI mensuel maximal & 0,001 & 0,001 & 0,001 & $<0{,}001$ \\
+\midrule
+Gini de test, score PDO & 0,735 & 0,831 & 0,840 & 0,831 \\
+Gini de test, CHR & 0,697 & 0,816 & 0,816 & 0,813 \\
+\quad perte (points de Gini) & $-3{,}8$ & $-1{,}5$ & $-2{,}4$ & $-1{,}8$ \\
+\quad perte (points d'AUC-PR) & $-2{,}2$ & $-8{,}0$ & $-6{,}2$ & $-7{,}6$ \\
+\midrule
+Grades de l'échelle maître & G3--G8 & G2--G10 & G1--G8 & G1--G9 \\
+\quad grades distincts & 4 & 6 & 4 & 6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Plusieurs constats ressortent du tableau~\ref{tab:chr_synthese} :
+\begin{itemize}
+    \item \textbf{La règle de 30\,\% chaque mois est la plus contraignante :} seuls 14 découpages sur 32 la respectent en \SA, 15 pour \SU{} et 17 en \SB. Aucun découpage de Jenks sans fusion n'y parvient : il crée des classes de faible risque séparées par de petits écarts, que le bruit mensuel inverse. Le plafond de 40\,\% échoue partout pour la même raison.
+    \item \textbf{La première CHR est massive :} elle réunit de 34 à 65\,\% des dossiers, avec un taux de défaut de 0,04 à 0,10\,\%. Avec si peu de défauts (10 à 26 sur quatre mois), aucune coupure à l'intérieur de cette classe ne tient un écart de 30\,\% chaque mois.
+    \item \textbf{La mise en classe coûte de 1,5 à 3,9 points de Gini :} c'est la contrepartie de la stabilité. La perte est la plus forte en \SA, où le score est le moins discriminant et où cinq classes résument une échelle de 220 points. Elle est plus marquée en AUC-PR (jusqu'à 8 points en \SB) : en regroupant les dossiers les plus risqués avec d'autres, la mise en classe dilue précisément l'information que la courbe précision-rappel valorise.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Classes homogènes de risque des quatre modèles}
+\label{tab:chr}
+\begin{tabular}{llcrrrc}
+\toprule
+ & & & & \multicolumn{2}{c}{\textbf{Taux de défaut}} & \\
+\cmidrule(lr){5-6}
+\textbf{Modèle} & \textbf{CHR} & \textbf{Score PDO} & \textbf{Part} & \textbf{Apprentissage} & \textbf{Test} & \textbf{Grade} \\
+\midrule
+\SA & 1 & $]660\,;\,+\infty[$ & 44,6\,\% & 0,10\,\% & 0,07\,\% & G3 \\
+ & 2 & $]630\,;\,660]$ & 29,6\,\% & 0,31\,\% & 0,27\,\% & G4 \\
+ & 3 & $]619\,;\,630]$ & 10,7\,\% & 0,82\,\% & 0,42\,\% & G6 \\
+ & 4 & $]596\,;\,619]$ & 9,5\,\% & 1,46\,\% & 1,56\,\% & G6 \\
+ & 5 & $]-\infty\,;\,596]$ & 5,5\,\% & 3,88\,\% & 4,97\,\% & G8 \\
+\midrule
+\SB & 1 & $]668\,;\,+\infty[$ & 53,9\,\% & 0,05\,\% & 0,06\,\% & G2 \\
+ & 2 & $]641\,;\,668]$ & 15,7\,\% & 0,24\,\% & 0,32\,\% & G4 \\
+ & 3 & $]622\,;\,641]$ & 9,9\,\% & 0,72\,\% & 0,49\,\% & G5 \\
+ & 4 & $]593\,;\,622]$ & 10,1\,\% & 1,70\,\% & 2,01\,\% & G7 \\
+ & 5 & $]569\,;\,593]$ & 5,3\,\% & 3,74\,\% & 3,48\,\% & G8 \\
+ & 6 & $]-\infty\,;\,569]$ & 5,0\,\% & 14,44\,\% & 14,16\,\% & G10 \\
+\midrule
+\SM & 1 & $]676{,}5\,;\,+\infty[$ & 65,1\,\% & 0,04\,\% & 0,03\,\% & G1 \\
+ & 2 & $]635{,}5\,;\,676{,}5]$ & 20,7\,\% & 0,27\,\% & 0,19\,\% & G4 \\
+ & 3 & $]603{,}5\,;\,635{,}5]$ & 9,1\,\% & 1,20\,\% & 1,52\,\% & G6 \\
+ & 4 & $]-\infty\,;\,603{,}5]$ & 5,1\,\% & 5,72\,\% & 5,58\,\% & G8 \\
+\midrule
+\SU & 1 & $]691{,}5\,;\,+\infty[$ & 33,9\,\% & 0,04\,\% & 0,03\,\% & G1 \\
+ & 2 & $]666{,}5\,;\,691{,}5]$ & 21,3\,\% & 0,08\,\% & 0,07\,\% & G2 \\
+ & 3 & $]636{,}5\,;\,666{,}5]$ & 22,4\,\% & 0,34\,\% & 0,26\,\% & G4 \\
+ & 4 & $]610{,}5\,;\,636{,}5]$ & 11,9\,\% & 1,16\,\% & 1,17\,\% & G6 \\
+ & 5 & $]587{,}5\,;\,610{,}5]$ & 5,5\,\% & 2,56\,\% & 2,81\,\% & G7 \\
+ & 6 & $]-\infty\,;\,587{,}5]$ & 5,0\,\% & 9,74\,\% & 9,79\,\% & G9 \\
+\bottomrule
+\end{tabular}
+\note{Part : part des dossiers d'apprentissage du modèle. Grade : grade de l'échelle maître, attribué d'après le taux d'apprentissage.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{chr_repartition.png}
+\caption{Répartition de la population (à gauche) et taux de défaut observés et prédits (à droite) par CHR, sur l'apprentissage et le test ; de haut en bas \SA, \SB, \SM{} et \SU}
+\label{fig:chr_repartition}
+\end{figure}
+
+En apprentissage, le taux de défaut est multiplié par 1,8 à 6,8 d'une CHR à la suivante (tableau~\ref{tab:chr}, figure~\ref{fig:chr_repartition}), et les taux du test sont en général proches de ceux de l'apprentissage. La dernière CHR concentre le risque : 5\,\% des dossiers environ, avec un taux de défaut de 3,9\,\% en \SA{} à 14,4\,\% en \SB. Le détail par CHR (intervalles de confiance, PD prédite moyenne) figure en annexe~\ref{ann:chr}.
+
+\subsection{Stabilité dans le temps}
+
+Sur l'apprentissage, l'écart entre CHR voisines reste d'au moins 35\,\% chaque mois dans les quatre modèles, et le PSI mensuel ne dépasse pas 0,001 : la répartition des dossiers ne bouge pas. Sur le test, l'ordre global des CHR est conservé partout, mais quelques croisements apparaissent mois par mois (figure~\ref{fig:chr_stabilite}) :
+\begin{itemize}
+    \item \textbf{entre les CHR 2 et 3 :} en avril en \SA, en janvier en \SB ;
+    \item \textbf{entre les CHR 1 et 2 :} en janvier et février en \SM{} (la CHR 2 n'y compte aucun défaut de test) et pour \SU ;
+    \item \textbf{entre les CHR 4 et 5 de \SB,} en mars.
+\end{itemize}
+Hormis le dernier, ces croisements touchent des classes de faible risque, qui ne comptent sur le test que 4 à 19 défauts en quatre mois, soit un à cinq par mois : leur taux mensuel est trop imprécis pour être interprété seul. Le croisement des CHR 4 et 5 de \SB{} porte sur des classes mieux fournies (73 à 76 défauts de test) ; leur rapport de taux n'est que de 1,7 sur le test, le plus faible du modèle hors classes de faible risque. Ces croisements appellent un suivi, et l'OOT permet de vérifier si l'ordre tient sur une autre période.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{chr_stabilite.png}
+\caption{Taux de défaut mensuel de chaque CHR sur l'apprentissage (à gauche) et sur le test (à droite), échelle logarithmique ; un taux nul est placé en bas de l'axe}
+\label{fig:chr_stabilite}
+\end{figure}
+
+\subsection{Hétérogénéité entre CHR et homogénéité à l'intérieur}
+
+Le cours demande deux contrôles complémentaires (annexe~\ref{ann:chr}) :
+\begin{itemize}
+    \item \textbf{Hétérogénéité entre CHR voisines (test) :} pour chaque paire de CHR voisines, nous testons l'égalité des taux de défaut et regardons si leurs intervalles de confiance se recouvrent. Toutes les paires sont nettement séparées ($p < 0{,}002$), sauf trois paires de faible risque : les CHR 2 et 3 en \SA{} (rapport des taux de 1,5, $p = 0{,}12$) et en \SB{} (1,5, $p = 0{,}10$), et les CHR 1 et 2 de \SU{} (2,1, $p = 0{,}04$, intervalles qui se recouvrent). Ce sont les mêmes paires que les croisements mensuels : la frontière entre les classes de faible risque est la moins sûre. En \SB, passer à cinq classes n'est pas gratuit : le meilleur découpage valide à cinq classes perd 2,5 points de Gini, contre 1,5 pour le découpage retenu.
+    \item \textbf{Homogénéité à l'intérieur des CHR (apprentissage) :} dans chaque CHR, le taux de défaut ne doit pas varier selon un critère extérieur au modèle. Nous utilisons le mois d'observation et l'\textbf{ancienneté de la relation}, absente des grilles par segment ; l'âge, exclu a priori, ne peut pas servir. Par mois, une seule CHR est hétérogène : la plus risquée de \SA, dont le taux mensuel va de 2,7\,\% à 6,6\,\% ($p = 0{,}0001$), ce qui reflète la hausse d'avril propre à ce segment (section~\ref{sec:segmentation}). Par ancienneté, cinq CHR sur les 15 des trois segments présentent un écart significatif au seuil de 5\,\% (\SA{} : CHR 2 et 5 ; \SB{} : CHR 4 et 6 ; \SM{} : CHR 4), dont quatre dans la moitié la plus risquée de leur modèle. Pour \SU, l'ancienneté figure dans la grille : ce contrôle n'y est pas exogène, et les CHR 4 et 6 y ressortent aussi.
+    \item \textbf{Discrimination résiduelle :} à l'intérieur de la CHR la plus risquée, le score garde un Gini de 0,27 à 0,43 sur le test. Cette classe réunit des dossiers de risque encore très différent. Elle ne peut pourtant pas être scindée dans le cadre des règles : elle contient déjà 5\,\% des dossiers, le minimum de volume. Une classe de surveillance plus étroite demanderait d'assouplir cette règle pour la queue de distribution.
+\end{itemize}
+
+\subsection{Échelle maître commune}
+
+L'échelle maître compte \textbf{11 grades} dont les bornes de taux de défaut doublent d'un grade au suivant : G1 jusqu'à 0,05\,\%, G2 de 0,05 à 0,1\,\%, et ainsi de suite jusqu'à G10 (12,8 à 25,6\,\%) et G11 au-delà. Chaque CHR est rattachée au grade qui contient son \textbf{taux de défaut observé en apprentissage}. Ce taux n'est pas une PD calibrée : avec une seule année de défauts, aucune moyenne de long terme ni marge de prudence n'est estimable (section~\ref{sec:intro}). L'échelle ordonne donc le risque de façon commune aux segments sans en fixer le niveau réglementaire.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{echelle_maitre.png}
+\caption{Placement des CHR des quatre modèles sur l'échelle maître (taux de défaut d'apprentissage)}
+\label{fig:echelle_maitre}
+\end{figure}
+
+La figure~\ref{fig:echelle_maitre} et le tableau~\ref{tab:chr} montrent le résultat :
+\begin{itemize}
+    \item \textbf{Les 15 CHR des trois segments occupent 9 grades} (G1 à G8 et G10). Les grades croissent strictement avec les CHR dans chaque segment, sauf en \SA, où les CHR 3 et 4 (0,82\,\% et 1,46\,\%) tombent toutes deux dans le grade G6 : \SA{} n'a que quatre grades distincts pour cinq CHR, et son Gini de test passe de 0,697 sur les CHR à 0,676 sur l'échelle maître. En \SB{} et en \SM, chaque CHR a son propre grade et l'échelle maître ne coûte rien.
+    \item \textbf{L'échelle distingue les segments :} la meilleure classe de chaque segment tombe dans un grade différent, G1 pour \SM, G2 pour \SB{} et G3 pour \SA. Des clients que leur propre score place tout en haut n'ont donc pas le même risque d'un segment à l'autre, ce que des scores établis sur des échelles distinctes ne montreraient pas.
+    \item \textbf{Trois grades sont partagés :} G4 et G8 réunissent les trois segments, G6 \SA{} et \SM. Le contrôle que les segments y ont bien le même risque est fait sur l'OOT, avec les performances.
+    \item \textbf{Sur le portefeuille du test,} le Gini passe de 0,821 pour le score à 0,810 pour les CHR et 0,807 pour l'échelle maître. La mise en classe coûte un peu plus d'un point ; l'échelle maître, une fraction de point.
+\end{itemize}
 
 % =================================================================
 \section{Conclusion et préconisations}                          % ~2 p.
@@ -1648,7 +2053,7 @@ constante & $-$8,045 & $< 10^{-167}$ & --- & --- \\
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3pt}
-\caption{Courbe de parcimonie du modèle \SA (variables ajoutées dans l'ordre d'importance du XGBoost)}
+\caption{Courbe de parcimonie du modèle \SA{} (variables ajoutées dans l'ordre d'importance du XGBoost)}
 \label{tab:ann_parcimonie_SA}
 \begin{tabular}{rlrrrrr}
 \toprule
@@ -1736,7 +2141,7 @@ constante & $-$8,283 & $< 10^{-300}$ & --- & --- \\
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3pt}
-\caption{Courbe de parcimonie du modèle \SB (variables ajoutées dans l'ordre d'importance du XGBoost)}
+\caption{Courbe de parcimonie du modèle \SB{} (variables ajoutées dans l'ordre d'importance du XGBoost)}
 \label{tab:ann_parcimonie_SB}
 \begin{tabular}{rlrrrrr}
 \toprule
@@ -1821,7 +2226,7 @@ constante & $-$8,566 & $< 10^{-135}$ & --- & --- \\
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3pt}
-\caption{Courbe de parcimonie du modèle \SM (variables ajoutées dans l'ordre d'importance du XGBoost)}
+\caption{Courbe de parcimonie du modèle \SM{} (variables ajoutées dans l'ordre d'importance du XGBoost)}
 \label{tab:ann_parcimonie_SM}
 \begin{tabular}{rlrrrrr}
 \toprule
@@ -1916,7 +2321,7 @@ constante & $-$8,677 & $< 10^{-300}$ & --- & --- \\
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3pt}
-\caption{Courbe de parcimonie du modèle \SU (variables ajoutées dans l'ordre d'importance du XGBoost)}
+\caption{Courbe de parcimonie du modèle \SU{} (variables ajoutées dans l'ordre d'importance du XGBoost)}
 \label{tab:ann_parcimonie_SU}
 \begin{tabular}{rlrrrrr}
 \toprule
@@ -1977,7 +2382,7 @@ XGBoost brut optimisé & 22 & 0,828 & 0,592 & 0,755 & 0,171 & 0,659 \\
 \begin{table}[H]
 \centering
 \small
-\caption{Importance par permutation du XGBoost sur la validation, modèle \SA (douze premières variables, pertes en points de Gini)}
+\caption{Importance par permutation du XGBoost sur la validation, modèle \SA{} (douze premières variables, pertes en points de Gini)}
 \label{tab:ann_perm_SA}
 \begin{tabular}{rlrrc}
 \toprule
@@ -2033,7 +2438,7 @@ XGBoost WOE & 36 & 0,876 & 0,849 & 0,851 & 0,290 & 0,709 \\
 \begin{table}[H]
 \centering
 \small
-\caption{Importance par permutation du XGBoost sur la validation, modèle \SB (douze premières variables, pertes en points de Gini)}
+\caption{Importance par permutation du XGBoost sur la validation, modèle \SB{} (douze premières variables, pertes en points de Gini)}
 \label{tab:ann_perm_SB}
 \begin{tabular}{rlrrc}
 \toprule
@@ -2089,7 +2494,7 @@ CatBoost brut & 37 & 0,825 & 0,838 & 0,774 & 0,059 & 0,611 \\
 \begin{table}[H]
 \centering
 \small
-\caption{Importance par permutation du XGBoost sur la validation, modèle \SM (douze premières variables, pertes en points de Gini)}
+\caption{Importance par permutation du XGBoost sur la validation, modèle \SM{} (douze premières variables, pertes en points de Gini)}
 \label{tab:ann_perm_SM}
 \begin{tabular}{rlrrc}
 \toprule
@@ -2145,7 +2550,7 @@ XGBoost WOE & 34 & 0,837 & 0,817 & 0,842 & 0,220 & 0,703 \\
 \begin{table}[H]
 \centering
 \small
-\caption{Importance par permutation du XGBoost sur la validation, modèle \SU (douze premières variables, pertes en points de Gini)}
+\caption{Importance par permutation du XGBoost sur la validation, modèle \SU{} (douze premières variables, pertes en points de Gini)}
 \label{tab:ann_perm_SU}
 \begin{tabular}{rlrrc}
 \toprule
@@ -2169,7 +2574,918 @@ XGBoost WOE & 34 & 0,837 & 0,817 & 0,842 & 0,220 & 0,703 \\
 
 
 \section{Dictionnaire des variables retenues}
-\section{Grilles de score complètes}
+\section{Grilles de score complètes}\label{ann:grilles}
+
+Grilles des quatre modèles (section~\ref{sec:grille}). Dans chaque variable, la première classe est la référence, la moins risquée. Les points PDO suivent l'échelle 600 / 50 / 20 : le score d'un dossier est la somme des points de ses classes, et un score élevé signale un risque faible. Les points normalisés donnent 0 à la classe la plus risquée de chaque variable et 1\,000 au meilleur profil. Une valeur jamais observée en apprentissage, y compris une valeur manquante, reçoit les points de la classe la plus risquée de la variable.
+
+\begingroup\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{llrrr}
+\caption{Grille de score du modèle \SA{} (8 variables)}\label{tab:ann_grille_SA}\\
+\toprule
+\textbf{Variable} & \textbf{Classe} & \textbf{Coefficient} & \textbf{Points PDO} & \textbf{Points normalisés} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Variable} & \textbf{Classe} & \textbf{Coefficient} & \textbf{Points PDO} & \textbf{Points normalisés} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\texttt{MINSOLDE\_PAR} & $]63\,000\,;\,+\infty[$ & réf. & 90 & 113 \\
+ & $]-330\,;\,63\,000]$ & 0,845 & 66 & 1 \\
+ & $]-\infty\,;\,-330]$ & 0,852 & 65 & 0 \\
+\addlinespace[2pt]
+\texttt{anciennete\_jour\_sain\_M0} & $]1\,100\,;\,+\infty[$ & réf. & 90 & 154 \\
+ & $]390\,;\,1\,100]$ & 0,369 & 79 & 106 \\
+ & $]-\infty\,;\,390]$ & 1,166 & 56 & 0 \\
+\addlinespace[2pt]
+\texttt{ENCOURS\_PAR} & $]56\,000\,;\,+\infty[$ & réf. & 90 & 120 \\
+ & $]-\infty\,;\,56\,000]$ & 0,905 & 64 & 0 \\
+\addlinespace[2pt]
+\texttt{CAUSE\_SAIN\_M0} & G1 & réf. & 90 & 217 \\
+ & G2 & 1,636 & 43 & 0 \\
+\addlinespace[2pt]
+\texttt{solde\_DAV\_moyen} & $]770\,;\,+\infty[$ & réf. & 90 & 78 \\
+ & $]-\infty\,;\,770]$ & 0,587 & 73 & 0 \\
+\addlinespace[2pt]
+\texttt{CODITDBDF\_PAR} & G1 & réf. & 90 & 152 \\
+ & G2 & 1,146 & 57 & 0 \\
+\addlinespace[2pt]
+\texttt{TX\_UTIL\_DAV} & $]-\infty\,;\,0]$ & réf. & 90 & 58 \\
+ & $]0\,;\,+\infty[$ & 0,439 & 77 & 0 \\
+\addlinespace[2pt]
+\texttt{RATIO\_ECR} & manquant & réf. & 90 & 108 \\
+ & $]-\infty\,;\,0{,}95]$ & 0,784 & 67 & 5 \\
+ & $]0{,}95\,;\,+\infty[$ & 0,818 & 66 & 0 \\
+\midrule
+\textbf{Score} & & & \textbf{501 à 720} & \textbf{0 à 1\,000} \\
+\end{longtable}
+\endgroup
+
+\begingroup\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{llrrr}
+\caption{Grille de score du modèle \SB{} (11 variables)}\label{tab:ann_grille_SB}\\
+\toprule
+\textbf{Variable} & \textbf{Classe} & \textbf{Coefficient} & \textbf{Points PDO} & \textbf{Points normalisés} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Variable} & \textbf{Classe} & \textbf{Coefficient} & \textbf{Points PDO} & \textbf{Points normalisés} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\texttt{solde\_crediteur} & $]1\,600\,;\,+\infty[$ & réf. & 66 & 81 \\
+ & $]0\,;\,1\,600]$ & 0,310 & 57 & 50 \\
+ & $]-\infty\,;\,0]$ & 0,796 & 43 & 0 \\
+\addlinespace[2pt]
+\texttt{TX\_UTIL\_DAV} & $]-\infty\,;\,3{,}7]$ & réf. & 66 & 79 \\
+ & $]3{,}7\,;\,19]$ & 0,262 & 58 & 52 \\
+ & $]19\,;\,+\infty[$ & 0,767 & 44 & 0 \\
+\addlinespace[2pt]
+\texttt{ARR\_GDT} & $]-\infty\,;\,29]$ & réf. & 66 & 131 \\
+ & $]29\,;\,+\infty[$ & 1,285 & 29 & 0 \\
+\addlinespace[2pt]
+\texttt{MINSOLDE\_PAR} & $]37\,000\,;\,+\infty[$ & réf. & 66 & 97 \\
+ & $]2\,700\,;\,37\,000]$ & 0,850 & 41 & 10 \\
+ & $]-\infty\,;\,2\,700]$ & 0,948 & 39 & 0 \\
+\addlinespace[2pt]
+\texttt{CRTAE\_AG\_SLDEPA} & $]160\,000\,;\,+\infty[$ & réf. & 66 & 108 \\
+ & $]55\,000\,;\,160\,000]$ & 0,491 & 52 & 58 \\
+ & $]5\,000\,;\,55\,000]$ & 0,851 & 41 & 21 \\
+ & $]-\infty\,;\,5\,000]$ & 1,053 & 36 & 0 \\
+\addlinespace[2pt]
+\texttt{ARR\_TENDANCE} & G1 & réf. & 66 & 90 \\
+ & G2 & 0,269 & 58 & 62 \\
+ & G3 & 0,876 & 41 & 0 \\
+\addlinespace[2pt]
+\texttt{anciennete\_jour\_sain\_M0} & $]3\,800\,;\,+\infty[$ & réf. & 66 & 83 \\
+ & $]1\,500\,;\,3\,800]$ & 0,368 & 55 & 45 \\
+ & $]530\,;\,1\,500]$ & 0,467 & 53 & 35 \\
+ & $]-\infty\,;\,530]$ & 0,811 & 43 & 0 \\
+\addlinespace[2pt]
+\texttt{CODITDBDF\_PAR} & G1 & réf. & 66 & 119 \\
+ & G2 & 1,162 & 32 & 0 \\
+\addlinespace[2pt]
+\texttt{bilan} & $]-\infty\,;\,0]$ & réf. & 66 & 100 \\
+ & $]0\,;\,+\infty[$ & 0,982 & 38 & 0 \\
+\addlinespace[2pt]
+\texttt{RATIO\_ECR} & $]-\infty\,;\,0{,}99]$ & réf. & 66 & 59 \\
+ & $]0{,}99\,;\,+\infty[$ & 0,573 & 49 & 0 \\
+\addlinespace[2pt]
+\texttt{NBJ\_ARR\_MAX\_13\_48M} & $]-\infty\,;\,24]$ & réf. & 66 & 53 \\
+ & $]24\,;\,110]$ & 0,491 & 52 & 3 \\
+ & $]110\,;\,+\infty[$ & 0,520 & 51 & 0 \\
+\midrule
+\textbf{Score} & & & \textbf{445 à 726} & \textbf{0 à 1\,000} \\
+\end{longtable}
+\endgroup
+
+\begingroup\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{llrrr}
+\caption{Grille de score du modèle \SM{} (11 variables)}\label{tab:ann_grille_SM}\\
+\toprule
+\textbf{Variable} & \textbf{Classe} & \textbf{Coefficient} & \textbf{Points PDO} & \textbf{Points normalisés} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Variable} & \textbf{Classe} & \textbf{Coefficient} & \textbf{Points PDO} & \textbf{Points normalisés} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\texttt{CRTAD\_IND\_0015\_max} & $]-\infty\,;\,0]$ & réf. & 67 & 102 \\
+ & $]0\,;\,21]$ & 0,681 & 47 & 31 \\
+ & $]21\,;\,+\infty[$ & 0,972 & 39 & 0 \\
+\addlinespace[2pt]
+\texttt{ENCOURS\_PAR\_max} & $]60\,000\,;\,+\infty[$ & réf. & 67 & 112 \\
+ & $]-\infty\,;\,60\,000]$ & 1,065 & 36 & 0 \\
+\addlinespace[2pt]
+\texttt{NBJ\_ARR\_MAX\_12M} & $]-\infty\,;\,20]$ & réf. & 67 & 111 \\
+ & $]20\,;\,+\infty[$ & 1,058 & 36 & 0 \\
+\addlinespace[2pt]
+\texttt{anciennete\_jour\_sain\_M0} & $]1\,900\,;\,+\infty[$ & réf. & 67 & 39 \\
+ & $]-\infty\,;\,1\,900]$ & 0,374 & 56 & 0 \\
+\addlinespace[2pt]
+\texttt{RATIO\_ECR\_max} & $]-\infty\,;\,0{,}27]$ & réf. & 67 & 44 \\
+ & $]0{,}27\,;\,+\infty[$ & 0,418 & 55 & 0 \\
+\addlinespace[2pt]
+\texttt{TX\_UTIL\_DAV} & $]-\infty\,;\,22]$ & réf. & 67 & 60 \\
+ & $]22\,;\,+\infty[$ & 0,567 & 50 & 0 \\
+\addlinespace[2pt]
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T4\_min} & $]-0{,}75\,;\,+\infty[$ & réf. & 67 & 40 \\
+ & $]-\infty\,;\,-0{,}75]$ & 0,380 & 56 & 0 \\
+\addlinespace[2pt]
+\texttt{SOLDE\_EVOLUTION\_T\_vs\_T1\_min} & $]-0{,}62\,;\,+\infty[$ & réf. & 67 & 47 \\
+ & $]-\infty\,;\,-0{,}62]$ & 0,443 & 54 & 0 \\
+\addlinespace[2pt]
+\texttt{ARR\_GDT} & $]-\infty\,;\,0]$ & réf. & 67 & 88 \\
+ & $]0\,;\,+\infty[$ & 0,837 & 43 & 0 \\
+\addlinespace[2pt]
+\texttt{MINSOLDE\_PAR\_min} & $]51\,000\,;\,+\infty[$ & réf. & 67 & 206 \\
+ & $]13\,000\,;\,51\,000]$ & 1,350 & 28 & 63 \\
+ & $]-170\,;\,13\,000]$ & 1,489 & 24 & 49 \\
+ & $]-\infty\,;\,-170]$ & 1,950 & 10 & 0 \\
+\addlinespace[2pt]
+\texttt{CAUSE\_SAIN\_M0} & G1 & réf. & 67 & 150 \\
+ & G2 & 1,424 & 26 & 0 \\
+\midrule
+\textbf{Score} & & & \textbf{461 à 737} & \textbf{0 à 1\,000} \\
+\end{longtable}
+\endgroup
+
+\begingroup\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{llrrr}
+\caption{Grille de score du modèle \SU{} (13 variables)}\label{tab:ann_grille_SU}\\
+\toprule
+\textbf{Variable} & \textbf{Classe} & \textbf{Coefficient} & \textbf{Points PDO} & \textbf{Points normalisés} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Variable} & \textbf{Classe} & \textbf{Coefficient} & \textbf{Points PDO} & \textbf{Points normalisés} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\texttt{TX\_UTIL\_DAV} & $]-\infty\,;\,12]$ & réf. & 57 & 49 \\
+ & $]12\,;\,+\infty[$ & 0,527 & 42 & 0 \\
+\addlinespace[2pt]
+\texttt{ARR\_TENDANCE} & G1 & réf. & 57 & 55 \\
+ & G2 & 0,304 & 48 & 26 \\
+ & G3 & 0,588 & 40 & 0 \\
+\addlinespace[2pt]
+\texttt{horsbilan} & $]199{,}98\,;\,+\infty[$ & réf. & 57 & 55 \\
+ & $]-\infty\,;\,199{,}98]$ & 0,593 & 40 & 0 \\
+\addlinespace[2pt]
+\texttt{ANCIENNETE\_modif} & $]170\,;\,+\infty[$ & réf. & 57 & 41 \\
+ & $]44\,;\,170]$ & 0,205 & 51 & 22 \\
+ & $]-\infty\,;\,44]$ & 0,447 & 44 & 0 \\
+\addlinespace[2pt]
+\texttt{Dfo\_max\_Mm4\_Mm36} & $]-\infty\,;\,0]$ & réf. & 57 & 54 \\
+ & $]0\,;\,+\infty[$ & 0,586 & 40 & 0 \\
+\addlinespace[2pt]
+\texttt{CAUSE\_SAIN\_M0} & G1 & réf. & 57 & 77 \\
+ & G2 & 0,833 & 33 & 0 \\
+\addlinespace[2pt]
+\texttt{CODITDBDF\_PAR} & G1 & réf. & 57 & 112 \\
+ & G2 & 1,212 & 22 & 0 \\
+\addlinespace[2pt]
+\texttt{nb\_CB\_diff} & $]0\,;\,+\infty[$ & réf. & 57 & 60 \\
+ & $]-\infty\,;\,0]$ & 0,648 & 38 & 0 \\
+\addlinespace[2pt]
+\texttt{RATIO\_ECR} & $]-\infty\,;\,0{,}49]$ & réf. & 57 & 60 \\
+ & $]0{,}49\,;\,0{,}8]$ & 0,263 & 49 & 35 \\
+ & $]0{,}8\,;\,+\infty[$ & 0,644 & 38 & 0 \\
+\addlinespace[2pt]
+\texttt{ARR\_GDT} & $]-\infty\,;\,0{,}25]$ & réf. & 57 & 146 \\
+ & $]0{,}25\,;\,44]$ & 0,194 & 51 & 128 \\
+ & $]44\,;\,+\infty[$ & 1,569 & 11 & 0 \\
+\addlinespace[2pt]
+\texttt{CRTAE\_AG\_SLDEPA} & $]110\,000\,;\,+\infty[$ & réf. & 57 & 89 \\
+ & $]20\,000\,;\,110\,000]$ & 0,531 & 41 & 40 \\
+ & $]-\infty\,;\,20\,000]$ & 0,961 & 29 & 0 \\
+\addlinespace[2pt]
+\texttt{MINSOLDE\_PAR} & $]80\,000\,;\,+\infty[$ & réf. & 57 & 117 \\
+ & $]52\,000\,;\,80\,000]$ & 0,630 & 39 & 59 \\
+ & $]29\,000\,;\,52\,000]$ & 0,791 & 34 & 44 \\
+ & $]-620\,;\,29\,000]$ & 1,046 & 27 & 20 \\
+ & $]-\infty\,;\,-620]$ & 1,265 & 20 & 0 \\
+\addlinespace[2pt]
+\texttt{CRTAD\_AG\_NBJDE\_BB} & $]-\infty\,;\,4{,}8]$ & réf. & 57 & 84 \\
+ & $]4{,}8\,;\,82]$ & 0,624 & 39 & 27 \\
+ & $]82\,;\,+\infty[$ & 0,910 & 30 & 0 \\
+\midrule
+\textbf{Score} & & & \textbf{427 à 741} & \textbf{0 à 1\,000} \\
+\end{longtable}
+\endgroup
+
+\section{Stabilité des variables du modèle}\label{ann:stabilite}
+
+Pour chaque variable de chaque grille, avec ses classes finales (regroupements de la section~\ref{sec:modele} compris) : taux de défaut de chaque classe mois par mois (une courbe par mois d'observation, de janvier à avril 2021) et part de la population dans chaque classe (barres grises), sur l'apprentissage (à gauche) et sur le test (à droite). Une variable stable a des courbes mensuelles qui ne se croisent pas et des barres de même hauteur sur les deux échantillons. Les variables sont présentées dans l'ordre de la grille.
+
+\subsection{Modèle \SA}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SA_MINSOLDE_PAR.png}
+\caption{\SA{} : stabilité mensuelle de \texttt{MINSOLDE\_PAR}}
+\label{fig:stab_SA_MINSOLDEPAR}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SA_anciennete_jour_sain_M0.png}
+\caption{\SA{} : stabilité mensuelle de \texttt{anciennete\_jour\_sain\_M0}}
+\label{fig:stab_SA_anciennetejoursainM0}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SA_ENCOURS_PAR.png}
+\caption{\SA{} : stabilité mensuelle de \texttt{ENCOURS\_PAR}}
+\label{fig:stab_SA_ENCOURSPAR}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SA_CAUSE_SAIN_M0.png}
+\caption{\SA{} : stabilité mensuelle de \texttt{CAUSE\_SAIN\_M0}}
+\label{fig:stab_SA_CAUSESAINM0}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SA_solde_DAV_moyen.png}
+\caption{\SA{} : stabilité mensuelle de \texttt{solde\_DAV\_moyen}}
+\label{fig:stab_SA_soldeDAVmoyen}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SA_CODITDBDF_PAR.png}
+\caption{\SA{} : stabilité mensuelle de \texttt{CODITDBDF\_PAR}}
+\label{fig:stab_SA_CODITDBDFPAR}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SA_TX_UTIL_DAV.png}
+\caption{\SA{} : stabilité mensuelle de \texttt{TX\_UTIL\_DAV}}
+\label{fig:stab_SA_TXUTILDAV}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SA_RATIO_ECR.png}
+\caption{\SA{} : stabilité mensuelle de \texttt{RATIO\_ECR}}
+\label{fig:stab_SA_RATIOECR}
+\end{figure}
+
+\subsection{Modèle \SB}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SB_solde_crediteur.png}
+\caption{\SB{} : stabilité mensuelle de \texttt{solde\_crediteur}}
+\label{fig:stab_SB_soldecrediteur}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SB_TX_UTIL_DAV.png}
+\caption{\SB{} : stabilité mensuelle de \texttt{TX\_UTIL\_DAV}}
+\label{fig:stab_SB_TXUTILDAV}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SB_ARR_GDT.png}
+\caption{\SB{} : stabilité mensuelle de \texttt{ARR\_GDT}}
+\label{fig:stab_SB_ARRGDT}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SB_MINSOLDE_PAR.png}
+\caption{\SB{} : stabilité mensuelle de \texttt{MINSOLDE\_PAR}}
+\label{fig:stab_SB_MINSOLDEPAR}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SB_CRTAE_AG_SLDEPA.png}
+\caption{\SB{} : stabilité mensuelle de \texttt{CRTAE\_AG\_SLDEPA}}
+\label{fig:stab_SB_CRTAEAGSLDEPA}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SB_ARR_TENDANCE.png}
+\caption{\SB{} : stabilité mensuelle de \texttt{ARR\_TENDANCE}}
+\label{fig:stab_SB_ARRTENDANCE}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SB_anciennete_jour_sain_M0.png}
+\caption{\SB{} : stabilité mensuelle de \texttt{anciennete\_jour\_sain\_M0}}
+\label{fig:stab_SB_anciennetejoursainM0}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SB_CODITDBDF_PAR.png}
+\caption{\SB{} : stabilité mensuelle de \texttt{CODITDBDF\_PAR}}
+\label{fig:stab_SB_CODITDBDFPAR}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SB_bilan.png}
+\caption{\SB{} : stabilité mensuelle de \texttt{bilan}}
+\label{fig:stab_SB_bilan}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SB_RATIO_ECR.png}
+\caption{\SB{} : stabilité mensuelle de \texttt{RATIO\_ECR}}
+\label{fig:stab_SB_RATIOECR}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SB_NBJ_ARR_MAX_13_48M.png}
+\caption{\SB{} : stabilité mensuelle de \texttt{NBJ\_ARR\_MAX\_13\_48M}}
+\label{fig:stab_SB_NBJARRMAX1348M}
+\end{figure}
+
+\subsection{Modèle \SM}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SM_CRTAD_IND_0015_max.png}
+\caption{\SM{} : stabilité mensuelle de \texttt{CRTAD\_IND\_0015\_max}}
+\label{fig:stab_SM_CRTADIND0015max}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SM_ENCOURS_PAR_max.png}
+\caption{\SM{} : stabilité mensuelle de \texttt{ENCOURS\_PAR\_max}}
+\label{fig:stab_SM_ENCOURSPARmax}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SM_NBJ_ARR_MAX_12M.png}
+\caption{\SM{} : stabilité mensuelle de \texttt{NBJ\_ARR\_MAX\_12M}}
+\label{fig:stab_SM_NBJARRMAX12M}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SM_anciennete_jour_sain_M0.png}
+\caption{\SM{} : stabilité mensuelle de \texttt{anciennete\_jour\_sain\_M0}}
+\label{fig:stab_SM_anciennetejoursainM0}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SM_RATIO_ECR_max.png}
+\caption{\SM{} : stabilité mensuelle de \texttt{RATIO\_ECR\_max}}
+\label{fig:stab_SM_RATIOECRmax}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SM_TX_UTIL_DAV.png}
+\caption{\SM{} : stabilité mensuelle de \texttt{TX\_UTIL\_DAV}}
+\label{fig:stab_SM_TXUTILDAV}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SM_SOLDE_EVOLUTION_T_vs_T4_min.png}
+\caption{\SM{} : stabilité mensuelle de \texttt{SOLDE\_EVOLUTION\_T\_vs\_T4\_min}}
+\label{fig:stab_SM_SOLDEEVOLUTIONTvsT4min}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SM_SOLDE_EVOLUTION_T_vs_T1_min.png}
+\caption{\SM{} : stabilité mensuelle de \texttt{SOLDE\_EVOLUTION\_T\_vs\_T1\_min}}
+\label{fig:stab_SM_SOLDEEVOLUTIONTvsT1min}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SM_ARR_GDT.png}
+\caption{\SM{} : stabilité mensuelle de \texttt{ARR\_GDT}}
+\label{fig:stab_SM_ARRGDT}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SM_MINSOLDE_PAR_min.png}
+\caption{\SM{} : stabilité mensuelle de \texttt{MINSOLDE\_PAR\_min}}
+\label{fig:stab_SM_MINSOLDEPARmin}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SM_CAUSE_SAIN_M0.png}
+\caption{\SM{} : stabilité mensuelle de \texttt{CAUSE\_SAIN\_M0}}
+\label{fig:stab_SM_CAUSESAINM0}
+\end{figure}
+
+\subsection{Modèle \SU}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SU_TX_UTIL_DAV.png}
+\caption{\SU{} : stabilité mensuelle de \texttt{TX\_UTIL\_DAV}}
+\label{fig:stab_SU_TXUTILDAV}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SU_ARR_TENDANCE.png}
+\caption{\SU{} : stabilité mensuelle de \texttt{ARR\_TENDANCE}}
+\label{fig:stab_SU_ARRTENDANCE}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SU_horsbilan.png}
+\caption{\SU{} : stabilité mensuelle de \texttt{horsbilan}}
+\label{fig:stab_SU_horsbilan}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SU_ANCIENNETE_modif.png}
+\caption{\SU{} : stabilité mensuelle de \texttt{ANCIENNETE\_modif}}
+\label{fig:stab_SU_ANCIENNETEmodif}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SU_Dfo_max_Mm4_Mm36.png}
+\caption{\SU{} : stabilité mensuelle de \texttt{Dfo\_max\_Mm4\_Mm36}}
+\label{fig:stab_SU_DfomaxMm4Mm36}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SU_CAUSE_SAIN_M0.png}
+\caption{\SU{} : stabilité mensuelle de \texttt{CAUSE\_SAIN\_M0}}
+\label{fig:stab_SU_CAUSESAINM0}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SU_CODITDBDF_PAR.png}
+\caption{\SU{} : stabilité mensuelle de \texttt{CODITDBDF\_PAR}}
+\label{fig:stab_SU_CODITDBDFPAR}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SU_nb_CB_diff.png}
+\caption{\SU{} : stabilité mensuelle de \texttt{nb\_CB\_diff}}
+\label{fig:stab_SU_nbCBdiff}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SU_RATIO_ECR.png}
+\caption{\SU{} : stabilité mensuelle de \texttt{RATIO\_ECR}}
+\label{fig:stab_SU_RATIOECR}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SU_ARR_GDT.png}
+\caption{\SU{} : stabilité mensuelle de \texttt{ARR\_GDT}}
+\label{fig:stab_SU_ARRGDT}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SU_CRTAE_AG_SLDEPA.png}
+\caption{\SU{} : stabilité mensuelle de \texttt{CRTAE\_AG\_SLDEPA}}
+\label{fig:stab_SU_CRTAEAGSLDEPA}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SU_MINSOLDE_PAR.png}
+\caption{\SU{} : stabilité mensuelle de \texttt{MINSOLDE\_PAR}}
+\label{fig:stab_SU_MINSOLDEPAR}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{variables/SU_CRTAD_AG_NBJDE_BB.png}
+\caption{\SU{} : stabilité mensuelle de \texttt{CRTAD\_AG\_NBJDE\_BB}}
+\label{fig:stab_SU_CRTADAGNBJDEBB}
+\end{figure}
+
+\section{Classes homogènes de risque : détail par modèle}\label{ann:chr}
+
+Pour chaque modèle : CHR sur l'apprentissage et sur le test (intervalle de confiance de Wilson à 95\,\% du taux de défaut et PD moyenne prédite par la régression), écart entre CHR voisines sur le test, homogénéité de chaque CHR selon le mois d'observation et selon l'ancienneté de la relation, et pouvoir discriminant résiduel du score à l'intérieur de chaque CHR (section~\ref{sec:chr}).
+
+\subsection{Modèle \SA}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{CHR du modèle \SA}
+\label{tab:ann_chr_SA}
+\begin{tabular}{lcrrrrcr}
+\toprule
+\textbf{CHR} & \textbf{Score PDO} & \textbf{Dossiers} & \textbf{Part} & \textbf{Défauts} & \textbf{Taux} & \textbf{IC 95\,\%} & \textbf{PD prédite} \\
+\midrule
+\multicolumn{8}{l}{\textit{Apprentissage}} \\
+1 & $]660\,;\,+\infty[$ & 24\,415 & 44,6\,\% & 25 & 0,10\,\% & [0,07\,\%\,;\,0,15\,\%] & 0,12\,\% \\
+2 & $]630\,;\,660]$ & 16\,169 & 29,6\,\% & 50 & 0,31\,\% & [0,23\,\%\,;\,0,41\,\%] & 0,34\,\% \\
+3 & $]619\,;\,630]$ & 5\,879 & 10,7\,\% & 48 & 0,82\,\% & [0,62\,\%\,;\,1,08\,\%] & 0,73\,\% \\
+4 & $]596\,;\,619]$ & 5\,216 & 9,5\,\% & 76 & 1,46\,\% & [1,17\,\%\,;\,1,82\,\%] & 1,25\,\% \\
+5 & $]-\infty\,;\,596]$ & 3\,014 & 5,5\,\% & 117 & 3,88\,\% & [3,25\,\%\,;\,4,63\,\%] & 3,98\,\% \\
+\midrule
+\multicolumn{8}{l}{\textit{Test}} \\
+1 & $]660\,;\,+\infty[$ & 10\,432 & 44,5\,\% & 7 & 0,07\,\% & [0,03\,\%\,;\,0,14\,\%] & 0,12\,\% \\
+2 & $]630\,;\,660]$ & 6\,964 & 29,7\,\% & 19 & 0,27\,\% & [0,17\,\%\,;\,0,43\,\%] & 0,34\,\% \\
+3 & $]619\,;\,630]$ & 2\,607 & 11,1\,\% & 11 & 0,42\,\% & [0,24\,\%\,;\,0,75\,\%] & 0,73\,\% \\
+4 & $]596\,;\,619]$ & 2\,175 & 9,3\,\% & 34 & 1,56\,\% & [1,12\,\%\,;\,2,18\,\%] & 1,26\,\% \\
+5 & $]-\infty\,;\,596]$ & 1\,247 & 5,3\,\% & 62 & 4,97\,\% & [3,90\,\%\,;\,6,32\,\%] & 3,99\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Hétérogénéité entre CHR voisines du modèle \SA{} (test)}
+\label{tab:ann_hetero_SA}
+\begin{tabular}{lrrrrcr}
+\toprule
+\textbf{Paire} & \textbf{Taux 1} & \textbf{Taux 2} & \textbf{Rapport} & \textbf{$h$ de Cohen} & \textbf{IC se recouvrent} & \textbf{$p$-value} \\
+\midrule
+1 $\to$ 2 & 0,07\,\% & 0,27\,\% & 4,07 & 0,053 & non & 0,0003 \\
+2 $\to$ 3 & 0,27\,\% & 0,42\,\% & 1,55 & 0,025 & oui & 0,1227 \\
+3 $\to$ 4 & 0,42\,\% & 1,56\,\% & 3,70 & 0,121 & non & $< 10^{-4}$ \\
+4 $\to$ 5 & 1,56\,\% & 4,97\,\% & 3,18 & 0,199 & non & $< 10^{-4}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Homogénéité intra-CHR du modèle \SA{} (apprentissage)}
+\label{tab:ann_homo_SA}
+\begin{tabular}{llrrrrr}
+\toprule
+\textbf{CHR} & \textbf{Selon} & \textbf{Sous-groupes} & \textbf{Taux min.} & \textbf{Taux max.} & \textbf{$h$ max.} & \textbf{$p$ du $\chi^2$} \\
+\midrule
+1 & mois & 4 & 0,03\,\% & 0,15\,\% & 0,040 & 0,1979 \\
+2 & mois & 4 & 0,23\,\% & 0,40\,\% & 0,031 & 0,5678 \\
+3 & mois & 4 & 0,40\,\% & 1,20\,\% & 0,093 & 0,0967 \\
+4 & mois & 4 & 1,16\,\% & 1,79\,\% & 0,053 & 0,5225 \\
+5 & mois & 4 & 2,74\,\% & 6,59\,\% & 0,187 & \textbf{0,0001} \\
+1 & ancienneté & 2 & 0,09\,\% & 0,11\,\% & 0,004 & 0,9254 \\
+2 & ancienneté & 3 & 0,06\,\% & 1,09\,\% & 0,159 & \textbf{0,0310} \\
+3 & ancienneté & 3 & 0,49\,\% & 0,92\,\% & 0,052 & 0,6270 \\
+4 & ancienneté & 3 & 1,37\,\% & 1,54\,\% & 0,014 & 0,9515 \\
+5 & ancienneté & 3 & 2,40\,\% & 5,84\,\% & 0,177 & \textbf{0,0023} \\
+\bottomrule
+\end{tabular}
+\note{En gras : hétérogénéité significative au seuil de 5\,\%.}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Pouvoir discriminant résiduel du score à l'intérieur des CHR du modèle \SA{} (test)}
+\label{tab:ann_intra_SA}
+\begin{tabular}{rrrrr}
+\toprule
+\textbf{CHR} & \textbf{Dossiers} & \textbf{Défauts} & \textbf{Taux} & \textbf{Gini du score dans la CHR} \\
+\midrule
+1 & 10\,432 & 7 & 0,07\,\% & 0,434 \\
+2 & 6\,964 & 19 & 0,27\,\% & 0,389 \\
+3 & 2\,607 & 11 & 0,42\,\% & 0,469 \\
+4 & 2\,175 & 34 & 1,56\,\% & 0,039 \\
+5 & 1\,247 & 62 & 4,97\,\% & 0,272 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Modèle \SB}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{CHR du modèle \SB}
+\label{tab:ann_chr_SB}
+\begin{tabular}{lcrrrrcr}
+\toprule
+\textbf{CHR} & \textbf{Score PDO} & \textbf{Dossiers} & \textbf{Part} & \textbf{Défauts} & \textbf{Taux} & \textbf{IC 95\,\%} & \textbf{PD prédite} \\
+\midrule
+\multicolumn{8}{l}{\textit{Apprentissage}} \\
+1 & $]668\,;\,+\infty[$ & 47\,809 & 53,9\,\% & 26 & 0,05\,\% & [0,03\,\%\,;\,0,08\,\%] & 0,07\,\% \\
+2 & $]641\,;\,668]$ & 13\,924 & 15,7\,\% & 33 & 0,24\,\% & [0,17\,\%\,;\,0,33\,\%] & 0,29\,\% \\
+3 & $]622\,;\,641]$ & 8\,803 & 9,9\,\% & 63 & 0,72\,\% & [0,56\,\%\,;\,0,91\,\%] & 0,66\,\% \\
+4 & $]593\,;\,622]$ & 8\,945 & 10,1\,\% & 152 & 1,70\,\% & [1,45\,\%\,;\,1,99\,\%] & 1,51\,\% \\
+5 & $]569\,;\,593]$ & 4\,709 & 5,3\,\% & 176 & 3,74\,\% & [3,23\,\%\,;\,4,32\,\%] & 3,66\,\% \\
+6 & $]-\infty\,;\,569]$ & 4\,439 & 5,0\,\% & 641 & 14,44\,\% & [13,44\,\%\,;\,15,50\,\%] & 14,18\,\% \\
+\midrule
+\multicolumn{8}{l}{\textit{Test}} \\
+1 & $]668\,;\,+\infty[$ & 20\,542 & 54,1\,\% & 13 & 0,06\,\% & [0,04\,\%\,;\,0,11\,\%] & 0,07\,\% \\
+2 & $]641\,;\,668]$ & 5\,956 & 15,7\,\% & 19 & 0,32\,\% & [0,20\,\%\,;\,0,50\,\%] & 0,29\,\% \\
+3 & $]622\,;\,641]$ & 3\,701 & 9,7\,\% & 18 & 0,49\,\% & [0,31\,\%\,;\,0,77\,\%] & 0,66\,\% \\
+4 & $]593\,;\,622]$ & 3\,785 & 10,0\,\% & 76 & 2,01\,\% & [1,61\,\%\,;\,2,51\,\%] & 1,51\,\% \\
+5 & $]569\,;\,593]$ & 2\,098 & 5,5\,\% & 73 & 3,48\,\% & [2,78\,\%\,;\,4,35\,\%] & 3,64\,\% \\
+6 & $]-\infty\,;\,569]$ & 1\,914 & 5,0\,\% & 271 & 14,16\,\% & [12,67\,\%\,;\,15,79\,\%] & 14,34\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Hétérogénéité entre CHR voisines du modèle \SB{} (test)}
+\label{tab:ann_hetero_SB}
+\begin{tabular}{lrrrrcr}
+\toprule
+\textbf{Paire} & \textbf{Taux 1} & \textbf{Taux 2} & \textbf{Rapport} & \textbf{$h$ de Cohen} & \textbf{IC se recouvrent} & \textbf{$p$-value} \\
+\midrule
+1 $\to$ 2 & 0,06\,\% & 0,32\,\% & 5,04 & 0,063 & non & $< 10^{-4}$ \\
+2 $\to$ 3 & 0,32\,\% & 0,49\,\% & 1,52 & 0,027 & oui & 0,0978 \\
+3 $\to$ 4 & 0,49\,\% & 2,01\,\% & 4,13 & 0,145 & non & $< 10^{-4}$ \\
+4 $\to$ 5 & 2,01\,\% & 3,48\,\% & 1,73 & 0,091 & non & 0,0003 \\
+5 $\to$ 6 & 3,48\,\% & 14,16\,\% & 4,07 & 0,396 & non & $< 10^{-4}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Homogénéité intra-CHR du modèle \SB{} (apprentissage)}
+\label{tab:ann_homo_SB}
+\begin{tabular}{llrrrrr}
+\toprule
+\textbf{CHR} & \textbf{Selon} & \textbf{Sous-groupes} & \textbf{Taux min.} & \textbf{Taux max.} & \textbf{$h$ max.} & \textbf{$p$ du $\chi^2$} \\
+\midrule
+1 & mois & 4 & 0,04\,\% & 0,07\,\% & 0,011 & 0,8631 \\
+2 & mois & 4 & 0,17\,\% & 0,31\,\% & 0,028 & 0,7088 \\
+3 & mois & 4 & 0,62\,\% & 0,78\,\% & 0,019 & 0,9259 \\
+4 & mois & 4 & 1,27\,\% & 2,08\,\% & 0,063 & 0,1673 \\
+5 & mois & 4 & 3,15\,\% & 4,45\,\% & 0,068 & 0,3189 \\
+6 & mois & 4 & 13,90\,\% & 15,00\,\% & 0,032 & 0,8486 \\
+1 & ancienneté & 4 & 0,00\,\% & 0,07\,\% & 0,054 & 0,4600 \\
+2 & ancienneté & 4 & 0,11\,\% & 0,27\,\% & 0,036 & 0,6589 \\
+3 & ancienneté & 4 & 0,58\,\% & 0,83\,\% & 0,030 & 0,6261 \\
+4 & ancienneté & 4 & 1,28\,\% & 2,85\,\% & 0,113 & \textbf{0,0165} \\
+5 & ancienneté & 4 & 2,16\,\% & 3,95\,\% & 0,105 & 0,5412 \\
+6 & ancienneté & 4 & 8,68\,\% & 15,98\,\% & 0,225 & \textbf{0,0045} \\
+\bottomrule
+\end{tabular}
+\note{En gras : hétérogénéité significative au seuil de 5\,\%.}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Pouvoir discriminant résiduel du score à l'intérieur des CHR du modèle \SB{} (test)}
+\label{tab:ann_intra_SB}
+\begin{tabular}{rrrrr}
+\toprule
+\textbf{CHR} & \textbf{Dossiers} & \textbf{Défauts} & \textbf{Taux} & \textbf{Gini du score dans la CHR} \\
+\midrule
+1 & 20\,542 & 13 & 0,06\,\% & 0,087 \\
+2 & 5\,956 & 19 & 0,32\,\% & $-$0,135 \\
+3 & 3\,701 & 18 & 0,49\,\% & 0,195 \\
+4 & 3\,785 & 76 & 2,01\,\% & 0,203 \\
+5 & 2\,098 & 73 & 3,48\,\% & 0,122 \\
+6 & 1\,914 & 271 & 14,16\,\% & 0,370 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Modèle \SM}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{CHR du modèle \SM}
+\label{tab:ann_chr_SM}
+\begin{tabular}{lcrrrrcr}
+\toprule
+\textbf{CHR} & \textbf{Score PDO} & \textbf{Dossiers} & \textbf{Part} & \textbf{Défauts} & \textbf{Taux} & \textbf{IC 95\,\%} & \textbf{PD prédite} \\
+\midrule
+\multicolumn{8}{l}{\textit{Apprentissage}} \\
+1 & $]676{,}5\,;\,+\infty[$ & 26\,851 & 65,1\,\% & 10 & 0,04\,\% & [0,02\,\%\,;\,0,07\,\%] & 0,04\,\% \\
+2 & $]635{,}5\,;\,676{,}5]$ & 8\,526 & 20,7\,\% & 23 & 0,27\,\% & [0,18\,\%\,;\,0,40\,\%] & 0,30\,\% \\
+3 & $]603{,}5\,;\,635{,}5]$ & 3\,753 & 9,1\,\% & 45 & 1,20\,\% & [0,90\,\%\,;\,1,60\,\%] & 1,02\,\% \\
+4 & $]-\infty\,;\,603{,}5]$ & 2\,117 & 5,1\,\% & 121 & 5,72\,\% & [4,80\,\%\,;\,6,79\,\%] & 5,38\,\% \\
+\midrule
+\multicolumn{8}{l}{\textit{Test}} \\
+1 & $]676{,}5\,;\,+\infty[$ & 11\,489 & 64,9\,\% & 4 & 0,03\,\% & [0,01\,\%\,;\,0,09\,\%] & 0,04\,\% \\
+2 & $]635{,}5\,;\,676{,}5]$ & 3\,731 & 21,1\,\% & 7 & 0,19\,\% & [0,09\,\%\,;\,0,39\,\%] & 0,30\,\% \\
+3 & $]603{,}5\,;\,635{,}5]$ & 1\,584 & 8,9\,\% & 24 & 1,52\,\% & [1,02\,\%\,;\,2,24\,\%] & 1,02\,\% \\
+4 & $]-\infty\,;\,603{,}5]$ & 896 & 5,1\,\% & 50 & 5,58\,\% & [4,26\,\%\,;\,7,28\,\%] & 5,25\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Hétérogénéité entre CHR voisines du modèle \SM{} (test)}
+\label{tab:ann_hetero_SM}
+\begin{tabular}{lrrrrcr}
+\toprule
+\textbf{Paire} & \textbf{Taux 1} & \textbf{Taux 2} & \textbf{Rapport} & \textbf{$h$ de Cohen} & \textbf{IC se recouvrent} & \textbf{$p$-value} \\
+\midrule
+1 $\to$ 2 & 0,03\,\% & 0,19\,\% & 5,39 & 0,049 & non & 0,0013 \\
+2 $\to$ 3 & 0,19\,\% & 1,52\,\% & 8,08 & 0,160 & non & $< 10^{-4}$ \\
+3 $\to$ 4 & 1,52\,\% & 5,58\,\% & 3,68 & 0,230 & non & $< 10^{-4}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Homogénéité intra-CHR du modèle \SM{} (apprentissage)}
+\label{tab:ann_homo_SM}
+\begin{tabular}{llrrrrr}
+\toprule
+\textbf{CHR} & \textbf{Selon} & \textbf{Sous-groupes} & \textbf{Taux min.} & \textbf{Taux max.} & \textbf{$h$ max.} & \textbf{$p$ du $\chi^2$} \\
+\midrule
+1 & mois & 4 & 0,00\,\% & 0,08\,\% & 0,055 & 0,1467 \\
+2 & mois & 4 & 0,10\,\% & 0,51\,\% & 0,081 & 0,0646 \\
+3 & mois & 4 & 0,77\,\% & 1,69\,\% & 0,085 & 0,3255 \\
+4 & mois & 4 & 4,29\,\% & 6,86\,\% & 0,113 & 0,1999 \\
+1 & ancienneté & 3 & 0,04\,\% & 0,04\,\% & 0,001 & 0,9956 \\
+2 & ancienneté & 3 & 0,24\,\% & 0,29\,\% & 0,008 & 0,9631 \\
+3 & ancienneté & 3 & 0,50\,\% & 1,36\,\% & 0,092 & 0,3597 \\
+4 & ancienneté & 3 & 4,30\,\% & 6,96\,\% & 0,116 & \textbf{0,0409} \\
+\bottomrule
+\end{tabular}
+\note{En gras : hétérogénéité significative au seuil de 5\,\%.}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Pouvoir discriminant résiduel du score à l'intérieur des CHR du modèle \SM{} (test)}
+\label{tab:ann_intra_SM}
+\begin{tabular}{rrrrr}
+\toprule
+\textbf{CHR} & \textbf{Dossiers} & \textbf{Défauts} & \textbf{Taux} & \textbf{Gini du score dans la CHR} \\
+\midrule
+1 & 11\,489 & 4 & 0,03\,\% & 0,350 \\
+2 & 3\,731 & 7 & 0,19\,\% & 0,096 \\
+3 & 1\,584 & 24 & 1,52\,\% & 0,138 \\
+4 & 896 & 50 & 5,58\,\% & 0,275 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Modèle \SU}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{CHR du modèle \SU}
+\label{tab:ann_chr_SU}
+\begin{tabular}{lcrrrrcr}
+\toprule
+\textbf{CHR} & \textbf{Score PDO} & \textbf{Dossiers} & \textbf{Part} & \textbf{Défauts} & \textbf{Taux} & \textbf{IC 95\,\%} & \textbf{PD prédite} \\
+\midrule
+\multicolumn{8}{l}{\textit{Apprentissage}} \\
+1 & $]691{,}5\,;\,+\infty[$ & 62\,619 & 33,9\,\% & 23 & 0,04\,\% & [0,02\,\%\,;\,0,06\,\%] & 0,05\,\% \\
+2 & $]666{,}5\,;\,691{,}5]$ & 39\,388 & 21,3\,\% & 31 & 0,08\,\% & [0,05\,\%\,;\,0,11\,\%] & 0,14\,\% \\
+3 & $]636{,}5\,;\,666{,}5]$ & 41\,336 & 22,4\,\% & 140 & 0,34\,\% & [0,29\,\%\,;\,0,40\,\%] & 0,36\,\% \\
+4 & $]610{,}5\,;\,636{,}5]$ & 21\,894 & 11,9\,\% & 254 & 1,16\,\% & [1,03\,\%\,;\,1,31\,\%] & 0,88\,\% \\
+5 & $]587{,}5\,;\,610{,}5]$ & 10\,098 & 5,5\,\% & 259 & 2,56\,\% & [2,27\,\%\,;\,2,89\,\%] & 2,02\,\% \\
+6 & $]-\infty\,;\,587{,}5]$ & 9\,234 & 5,0\,\% & 899 & 9,74\,\% & [9,15\,\%\,;\,10,36\,\%] & 9,42\,\% \\
+\midrule
+\multicolumn{8}{l}{\textit{Test}} \\
+1 & $]691{,}5\,;\,+\infty[$ & 26\,850 & 33,9\,\% & 9 & 0,03\,\% & [0,02\,\%\,;\,0,06\,\%] & 0,05\,\% \\
+2 & $]666{,}5\,;\,691{,}5]$ & 16\,717 & 21,1\,\% & 12 & 0,07\,\% & [0,04\,\%\,;\,0,13\,\%] & 0,14\,\% \\
+3 & $]636{,}5\,;\,666{,}5]$ & 17\,942 & 22,7\,\% & 46 & 0,26\,\% & [0,19\,\%\,;\,0,34\,\%] & 0,36\,\% \\
+4 & $]610{,}5\,;\,636{,}5]$ & 9\,292 & 11,7\,\% & 109 & 1,17\,\% & [0,97\,\%\,;\,1,41\,\%] & 0,88\,\% \\
+5 & $]587{,}5\,;\,610{,}5]$ & 4\,337 & 5,5\,\% & 122 & 2,81\,\% & [2,36\,\%\,;\,3,35\,\%] & 2,02\,\% \\
+6 & $]-\infty\,;\,587{,}5]$ & 3\,983 & 5,0\,\% & 390 & 9,79\,\% & [8,91\,\%\,;\,10,75\,\%] & 9,49\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Hétérogénéité entre CHR voisines du modèle \SU{} (test)}
+\label{tab:ann_hetero_SU}
+\begin{tabular}{lrrrrcr}
+\toprule
+\textbf{Paire} & \textbf{Taux 1} & \textbf{Taux 2} & \textbf{Rapport} & \textbf{$h$ de Cohen} & \textbf{IC se recouvrent} & \textbf{$p$-value} \\
+\midrule
+1 $\to$ 2 & 0,03\,\% & 0,07\,\% & 2,14 & 0,017 & oui & 0,0384 \\
+2 $\to$ 3 & 0,07\,\% & 0,26\,\% & 3,57 & 0,048 & non & $< 10^{-4}$ \\
+3 $\to$ 4 & 0,26\,\% & 1,17\,\% & 4,58 & 0,116 & non & $< 10^{-4}$ \\
+4 $\to$ 5 & 1,17\,\% & 2,81\,\% & 2,40 & 0,120 & non & $< 10^{-4}$ \\
+5 $\to$ 6 & 2,81\,\% & 9,79\,\% & 3,48 & 0,299 & non & $< 10^{-4}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Homogénéité intra-CHR du modèle \SU{} (apprentissage)}
+\label{tab:ann_homo_SU}
+\begin{tabular}{llrrrrr}
+\toprule
+\textbf{CHR} & \textbf{Selon} & \textbf{Sous-groupes} & \textbf{Taux min.} & \textbf{Taux max.} & \textbf{$h$ max.} & \textbf{$p$ du $\chi^2$} \\
+\midrule
+1 & mois & 4 & 0,03\,\% & 0,05\,\% & 0,010 & 0,7755 \\
+2 & mois & 4 & 0,06\,\% & 0,12\,\% & 0,021 & 0,3504 \\
+3 & mois & 4 & 0,25\,\% & 0,44\,\% & 0,033 & 0,1212 \\
+4 & mois & 4 & 0,94\,\% & 1,41\,\% & 0,044 & 0,1567 \\
+5 & mois & 4 & 2,42\,\% & 2,66\,\% & 0,015 & 0,9411 \\
+6 & mois & 4 & 9,25\,\% & 10,97\,\% & 0,057 & 0,1550 \\
+1 & ancienneté & 4 & 0,00\,\% & 0,05\,\% & 0,047 & 0,2699 \\
+2 & ancienneté & 4 & 0,05\,\% & 0,10\,\% & 0,020 & 0,7010 \\
+3 & ancienneté & 4 & 0,21\,\% & 0,40\,\% & 0,035 & 0,3646 \\
+4 & ancienneté & 4 & 0,89\,\% & 1,48\,\% & 0,055 & \textbf{0,0162} \\
+5 & ancienneté & 4 & 2,18\,\% & 2,97\,\% & 0,050 & 0,2293 \\
+6 & ancienneté & 4 & 6,46\,\% & 10,40\,\% & 0,143 & \textbf{0,0303} \\
+\bottomrule
+\end{tabular}
+\note{En gras : hétérogénéité significative au seuil de 5\,\%.}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Pouvoir discriminant résiduel du score à l'intérieur des CHR du modèle \SU{} (test)}
+\label{tab:ann_intra_SU}
+\begin{tabular}{rrrrr}
+\toprule
+\textbf{CHR} & \textbf{Dossiers} & \textbf{Défauts} & \textbf{Taux} & \textbf{Gini du score dans la CHR} \\
+\midrule
+1 & 26\,850 & 9 & 0,03\,\% & 0,091 \\
+2 & 16\,717 & 12 & 0,07\,\% & 0,109 \\
+3 & 17\,942 & 46 & 0,26\,\% & 0,112 \\
+4 & 9\,292 & 109 & 1,17\,\% & 0,175 \\
+5 & 4\,337 & 122 & 2,81\,\% & 0,119 \\
+6 & 3\,983 & 390 & 9,79\,\% & 0,426 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \section{Tables de discrétisation (WOE / IV)}
 
 % notebooks 0 → 5 et modules utils/
