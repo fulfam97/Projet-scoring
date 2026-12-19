@@ -8,6 +8,7 @@
 
 % ---------- Mise en page ----------
 \usepackage{geometry}
+\setlength{\emergencystretch}{2em}  % lignes avec de longs noms de variables
 \geometry{margin=2.5cm}
 \usepackage{changepage}
 \usepackage{adjustbox}
@@ -440,7 +441,8 @@ Pour alléger la lecture, les trois segments du découpage \textbf{D4}, finaleme
 \centering
 \caption{Découpages candidats : volumes et taux de défaut par segment}
 \label{tab:volumes}
-\small
+\footnotesize
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{llrrr}
 \toprule
 \textbf{Découpage} & \textbf{Segment} & \textbf{Dossiers} & \textbf{Défauts} & \textbf{Taux} \\
@@ -482,10 +484,10 @@ Pour chaque découpage, nous appliquons le test du cours. Un \textbf{modèle poo
 \centering
 \caption{Comparaison des découpages : modèle avec interactions (un jeu de coefficients par segment)}
 \label{tab:decoupages}
-\small
+\footnotesize
 \begin{tabular}{clcrrr}
 \toprule
-\textbf{Rang} & \textbf{Découpage} & \textbf{Seg.} & \textbf{LR (ddl)} & \textbf{Écart d'AIC} & \textbf{Écart de BIC} \\
+\textbf{Rang} & \textbf{Découpage} & \textbf{Seg.} & \textbf{LR (ddl)} & \textbf{$\Delta$AIC} & \textbf{$\Delta$BIC} \\
 \midrule
 1 & D2 type de crédit & 3 & 517 (81) & \textbf{0} & $+447$ \\
 2 & D5 mono / multi et type de crédit & 4 & 575 (124) & $+45$ & $+953$ \\
@@ -568,7 +570,8 @@ Le type de crédit (D2) reste l'\textbf{alternative} statistiquement la mieux cl
 \centering
 \caption{Segments retenus sur le périmètre de développement}
 \label{tab:segments}
-\small
+\footnotesize
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{llrrrrrrr}
 \toprule
  & & & & & \multicolumn{4}{c}{\textbf{Taux de défaut mensuel}} \\
@@ -604,7 +607,8 @@ Dans chaque segment, les clients sont répartis entre un échantillon d'\textbf{
 \label{tab:echantillons}
 \begin{tabular}{lrrr}
 \toprule
-\textbf{Segment} & \textbf{Apprentissage : dossiers (défauts)} & \textbf{dont validation : dossiers} & \textbf{Test : dossiers (défauts)} \\
+& \textbf{Apprentissage} & \textbf{dont validation} & \textbf{Test} \\
+\textbf{Segment} & dossiers (défauts) & dossiers & dossiers (défauts) \\
 \midrule
 \SA & 54\,693 (316) & 10\,953 & 23\,425 (133) \\
 \SB & 88\,629 (1\,091) & 17\,720 & 37\,996 (470) \\
@@ -621,7 +625,7 @@ L'échantillon \textbf{Out-of-Time} ne remplace pas le test. Observé en décemb
 
 % =================================================================
 \newpage
-\section{Analyses descriptives, nettoyage et transformation des variables}\label{sec:desc}
+\section[Analyses descriptives, nettoyage et transformation des variables]{Analyses descriptives, nettoyage et transformation\\ des variables}\label{sec:desc}
 
 Cette section décrit la préparation des variables, appliquée à l'identique aux trois segments et au modèle unique (\SU), présenté comme référence. Elle procède en trois temps : une \textbf{pré-sélection} qui écarte les variables inutilisables, un \textbf{nettoyage} des valeurs impossibles, puis la \textbf{construction} de variables de synthèse. Toutes les règles sont fixées à l'avance et apprises sans la cible, sauf l'IV qui sert à repérer les variables non discriminantes.
 
@@ -1053,9 +1057,10 @@ La régression logistique donne, pour chaque dossier, une probabilité de défau
 \subsection{Méthode PDO}
 
 La régression logistique modélise le logarithme de la cote, $\ln\big(P(\text{sain}) / P(\text{défaut})\big) = -(\beta_0 + \sum_j \beta_j)$, comme une somme de coefficients. La méthode PDO (\textit{Points to Double the Odds}) en fait une échelle de points par une transformation affine :
-\[
-\text{Score} = \text{Offset} + \text{Factor} \times \ln(\text{cote}), \qquad \text{Factor} = \frac{\text{PDO}}{\ln 2} = 28,85, \qquad \text{Offset} = 600 - \text{Factor} \times \ln 50 = 487,1.
-\]
+\begin{gather*}
+\text{Score} = \text{Offset} + \text{Factor} \times \ln(\text{cote}), \\
+\text{Factor} = \frac{\text{PDO}}{\ln 2} = 28{,}85, \qquad \text{Offset} = 600 - \text{Factor} \times \ln 50 = 487{,}1.
+\end{gather*}
 Chaque classe reçoit $-\text{Factor} \times \beta$ points, auxquels s'ajoute une part égale de $\text{Offset} - \text{Factor} \times \beta_0$, répartie entre les $k$ variables du modèle :
 \[
 \text{Points}_{\text{classe}} = -\text{Factor} \times \beta_{\text{classe}} + \frac{\text{Offset} - \text{Factor} \times \beta_0}{k}.
@@ -2123,7 +2128,7 @@ constante & $-$8,283 & $< 10^{-300}$ & --- & --- \\
 \subsection{Modèle \SM}
 
 \begingroup\small
-\setlength{\tabcolsep}{4pt}
+\setlength{\tabcolsep}{3pt}
 \begin{longtable}{lrrrr}
 \caption{Coefficients et odds ratios du modèle \SM}\label{tab:ann_coef_SM}\\
 \toprule
