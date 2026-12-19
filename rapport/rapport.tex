@@ -480,27 +480,6 @@ Pour alléger la lecture, les trois segments du découpage \textbf{D4}, finaleme
 
 Pour chaque découpage, nous appliquons le test du cours. Un \textbf{modèle poolé} estime une régression logistique sur toute la population, avec les mêmes coefficients pour tous les segments (seule la constante varie). Un \textbf{modèle avec interactions} donne à chaque variable un coefficient propre à chaque segment, ce qui revient à estimer un modèle par segment. Les deux modèles portent sur 43 variables (IV d'au moins 0,1 sur la population, non redondantes, CSP et âge exclus) et sont comparés par le test du rapport de vraisemblance (LR), par l'AIC et par le BIC, qui pénalise davantage chaque coefficient ajouté (environ 12,5 points contre 2 pour l'AIC). Le découpage \textbf{D0} désigne l'absence de segmentation, c'est-à-dire un modèle unique.
 
-\begin{table}[H]
-\centering
-\caption{Comparaison des découpages : modèle avec interactions (un jeu de coefficients par segment)}
-\label{tab:decoupages}
-\footnotesize
-\begin{tabular}{clcrrr}
-\toprule
-\textbf{Rang} & \textbf{Découpage} & \textbf{Seg.} & \textbf{LR (ddl)} & \textbf{$\Delta$AIC} & \textbf{$\Delta$BIC} \\
-\midrule
-1 & D2 type de crédit & 3 & 517 (81) & \textbf{0} & $+447$ \\
-2 & D5 mono / multi et type de crédit & 4 & 575 (124) & $+45$ & $+953$ \\
-3 & D1 engagement & 2 & 274 (38) & $+227$ & $+213$ \\
-4 & D3 ancienneté des engagés & 3 & 354 (81) & $+234$ & $+682$ \\
-5 & \textbf{D4 mono / multi et engagement (retenu)} & 3 & 353 (81) & $+236$ & $+683$ \\
-6 & D7 mono / multi et crédit amortissable & 3 & 265 (86) & $+282$ & $+782$ \\
-7 & D0 aucune segmentation (modèle unique) & 1 & --- & $+423$ & \textbf{0} \\
-8 & D6 mono / multi et ancienneté & 3 & 162 (86) & $+436$ & $+936$ \\
-\bottomrule
-\end{tabular}
-\end{table}
-
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{comparaison_decoupages.png}
@@ -508,7 +487,7 @@ Pour chaque découpage, nous appliquons le test du cours. Un \textbf{modèle poo
 \label{fig:comparaison_decoupages}
 \end{figure}
 
-Les résultats se lisent ainsi (tableau~\ref{tab:decoupages}, figure~\ref{fig:comparaison_decoupages}) :
+Les résultats se lisent ainsi (figure~\ref{fig:comparaison_decoupages} ; statistiques des tests en annexe~\ref{ann:decoupages}) :
 \begin{itemize}
     \item \textbf{Le test LR est significatif pour tous les découpages} ($p < 10^{-5}$) : avec plus de 260\,000 dossiers, les coefficients diffèrent toujours un peu d'un segment à l'autre. L'AIC et le BIC départagent.
     \item \textbf{Selon l'AIC, le type de crédit (D2) est le meilleur découpage}, nettement devant le modèle unique (423 points). Ajouter la séparation mono / multi-détenus au type de crédit (D5) dégrade l'AIC de 45 points pour 43 coefficients de plus. Les découpages sur l'ancienneté sont nettement moins bons : l'ancienneté modifie le niveau de risque plus que les risk drivers.
@@ -758,10 +737,15 @@ Toutes les variables candidates sont \textbf{discrétisées} avant la modélisat
 
 Le cours recommande de partir d'un \textbf{découpage fin}, puis de fusionner des classes voisines jusqu'à respecter des règles de robustesse. Le découpage fin conditionne le résultat : les fusions peuvent réunir deux classes, mais jamais déplacer une borne. Plutôt que d'imposer une seule méthode, nous en construisons trois pour chaque variable numérique comptant plus de dix valeurs distinctes, puis nous retenons, variable par variable, celle qui donne le meilleur découpage final.\\
 \begin{itemize}
+    \item \textbf{Modalités brutes :} les variables qualitatives et les variables numériques à au plus dix valeurs (indicateurs, petits compteurs) partent d'une classe par modalité. Les modalités qualitatives, qui n'ont pas d'ordre naturel, sont d'abord triées par taux de défaut.
     \item \textbf{Quantiles :} la variable est coupée en vingt classes de même effectif, sans regarder la cible. C'est la méthode de base du cours : simple, reproductible et insensible aux valeurs extrêmes. Elle ignore en revanche où le risque change : une coupure utile peut tomber au milieu d'une classe, et une zone où le risque varie beaucoup sur peu de dossiers n'obtient qu'une seule classe. Quand une même valeur concentre beaucoup de dossiers (un solde nul, par exemple), plusieurs quantiles se confondent et la variable compte moins de vingt classes.
     \item \textbf{Arbre de décision univarié :} un arbre de classification (CART) explique le défaut par la seule variable. Il place ses coupures là où la séparation entre défauts et sains est la plus nette, dans la limite de vingt feuilles qui contiennent chacune au moins la moitié de la part minimale d'une classe finale (2,5\,\% des dossiers, 4\,\% en \SM). Ses bornes suivent donc le risque plutôt que l'effectif. En contrepartie, l'arbre procède pas à pas : la première coupure choisie conditionne les suivantes, et rien n'impose que le risque varie dans un seul sens, si bien que les fusions doivent parfois corriger des inversions.
-    \item \textbf{XGBoost univarié :} cinquante arbres à une seule coupure sont ajoutés successivement, chacun corrigeant l'erreur des précédents. Leur somme donne un risque prédit en escalier, et les bornes sont les points où ce risque change de palier. Le modèle est \textbf{contraint à être monotone}, dans le sens de la corrélation de Spearman entre la variable et le défaut, et chaque palier doit réunir assez de défauts. Nous l'avons ajouté aux deux méthodes du cours pour deux raisons. D'abord, la contrainte de monotonie donne d'emblée un découpage conforme à la règle du cours, là où les quantiles et l'arbre comptent sur les fusions pour éliminer les inversions. Ensuite, en cumulant de nombreuses petites coupures, le boosting place des bornes rapprochées là où le risque varie vite, et n'en place aucune là où il est plat. Sa limite est d'être moins transparent : ses bornes dépendent de réglages (nombre d'arbres, pas d'apprentissage) plutôt que d'une règle qui s'énonce en une phrase. Il ne fait pourtant que proposer des bornes, comme l'arbre ou les quantiles : ses classes passent ensuite par les mêmes fusions et les mêmes contrôles, puis par la régression, et la grille reste une régression logistique sur des classes lisibles. Sur l'épargne en \SB{} (\texttt{CRTAE\_AG\_SLDEPA}), il aboutit à quatre classes, coupées à 5\,000, 55\,000 et 160\,000, dont le taux de défaut passe de 2,7\,\% à 1,1\,\%, 0,45\,\% puis 0,12\,\%. Chaque mois, deux classes voisines diffèrent d'au moins 68\,\% en taux de défaut, contre 40\,\% avec les quantiles et 33\,\% avec l'arbre, pour un seuil exigé de 30\,\%.
-    \item \textbf{Modalités brutes :} les variables qualitatives et les variables numériques à au plus dix valeurs (indicateurs, petits compteurs) partent d'une classe par modalité. Les modalités qualitatives, qui n'ont pas d'ordre naturel, sont d'abord triées par taux de défaut.
+    \item \textbf{XGBoost univarié :} un modèle de boosting explique le défaut par la seule variable, puis on lit ses bornes.
+    \begin{itemize}
+        \item \textbf{Fonctionnement :} le modèle additionne cinquante arbres à une seule coupure, chacun placé là où l'erreur des précédents est la plus forte. Le risque prédit devient une fonction en \textbf{escalier} de la variable, dont chaque marche est une borne. L'escalier est \textbf{monotone}, dans le sens de la corrélation de Spearman avec le défaut, et chaque marche doit réunir assez de défauts ; la valeur manquante forme sa propre classe.        \item \textbf{Intérêt :} la monotonie est garantie dès le départ, là où les quantiles et l'arbre comptent sur les fusions pour éliminer les inversions. De plus, les bornes se resserrent là où le risque varie vite et disparaissent là où il est plat.
+        \item \textbf{Limite :} les bornes dépendent de réglages (nombre d'arbres, pas d'apprentissage) et ne s'énoncent pas en une règle simple. Le XGBoost ne fait pourtant que \textbf{proposer des bornes}, comme les deux autres méthodes : ses classes passent par les mêmes fusions et les mêmes contrôles, puis par la régression, et la grille reste une régression logistique sur des classes lisibles.
+        \item \textbf{Exemple :} sur l'épargne en \SB{} (\texttt{CRTAE\_AG\_SLDEPA}), il aboutit à quatre classes, coupées à 5\,000, 55\,000 et 160\,000, dont le taux de défaut passe de 2,7\,\% à 1,1\,\%, 0,45\,\% puis 0,12\,\%. Chaque mois, deux classes voisines diffèrent d'au moins 68\,\% en taux de défaut, contre 40\,\% avec les quantiles et 33\,\% avec l'arbre, pour un seuil exigé de 30\,\%.
+    \end{itemize}    
 \end{itemize}
 
 Chaque découpage fin est ensuite regroupé par la \textbf{même procédure}, qui fusionne pas à pas deux classes voisines :
@@ -770,13 +754,7 @@ Chaque découpage fin est ensuite regroupé par la \textbf{même procédure}, qu
     \item \textbf{Écart de risque et monotonie :} tant que deux classes voisines diffèrent de moins de 30\,\% en taux de défaut relatif, les deux plus proches sont fusionnées. L'écart est mesuré sur toute la période et sur chaque mois, et c'est le plus faible qui compte : l'écart de 30\,\% doit tenir \textbf{chaque mois} de janvier à avril. Une inversion du sens du risque compte comme un écart négatif ; elle est donc fusionnée en priorité, ce qui rend le risque monotone. Aucune variable n'a été exemptée de cette règle.
     \item \textbf{Stabilité en volume :} le découpage final n'est valide que si la répartition des dossiers entre classes varie peu d'un mois à l'autre (PSI mensuel inférieur à 0,10).
 \end{enumerate}
-La valeur manquante forme sa propre classe si elle respecte les seuils d'effectif ; sinon, elle rejoint la classe dont le taux de défaut est le plus proche.
-
-Deux assouplissements ciblés préservent l'information des événements rares mais très risqués :
-\begin{itemize}
-    \item \textbf{Modalités rares :} pour le défaut passé, les arriérés, l'interdit bancaire et la cause du retour au sain, une classe peut ne contenir que 0,5\,\% des dossiers. Un défaut récent ne concerne que quelques centaines de clients, mais un sur quatre fait de nouveau défaut dans l'année (section~\ref{sec:perimetre}) : le fondre dans une classe plus large effacerait ce signal. Les autres règles (défauts minimaux, écart de 30\,\% chaque mois, PSI) restent inchangées.
-    \item \textbf{Queue de distribution en \SA :} le segment le moins risqué peut avoir une classe extrême de 1\,\% pour \texttt{MINSOLDE\_PAR} et \texttt{CRTAD\_AG\_NBJDE\_BA}, sous les mêmes garde-fous.
-\end{itemize}
+La valeur manquante forme sa propre classe si elle respecte les seuils d'effectif ; sinon, elle rejoint la classe dont le taux de défaut est le plus proche. Une seule exception est faite à la règle des 5\,\% : pour les événements rares mais très risqués (défaut passé, arriérés, interdit bancaire, cause du retour au sain), une classe peut ne contenir que 0,5\,\% des dossiers, les autres règles restant inchangées. Fondre ces dossiers dans une classe plus large effacerait le signal : en \SB, la modalité \texttt{0002} de \texttt{CODITDBDF\_PAR} ne concerne que 0,6\,\% des dossiers, pour un taux de défaut de 18\,\% en apprentissage.
 
 \subsection{Choix de la méthode de découpage}\label{sec:choix_decoupage}
 
@@ -1620,6 +1598,31 @@ La segmentation (section~\ref{sec:segmentation}) laissait une question ouverte :
 % ================= Annexes =================
 \newpage
 \appendix
+\section{Segmentation : comparaison des découpages}\label{ann:decoupages}
+
+Le tableau~\ref{tab:decoupages} donne, pour chaque découpage candidat (section~\ref{sec:segmentation}), le nombre de segments, la statistique du test du rapport de vraisemblance (LR) entre le modèle poolé et le modèle avec interactions, avec ses degrés de liberté, et les écarts d'AIC et de BIC au meilleur découpage. Le test LR est significatif pour tous les découpages ($p < 10^{-5}$).
+
+\begin{table}[H]
+\centering
+\caption{Comparaison des découpages : modèle avec interactions (un jeu de coefficients par segment)}
+\label{tab:decoupages}
+\footnotesize
+\begin{tabular}{clcrrr}
+\toprule
+\textbf{Rang} & \textbf{Découpage} & \textbf{Seg.} & \textbf{LR (ddl)} & \textbf{$\Delta$AIC} & \textbf{$\Delta$BIC} \\
+\midrule
+1 & D2 type de crédit & 3 & 517 (81) & \textbf{0} & $+447$ \\
+2 & D5 mono / multi et type de crédit & 4 & 575 (124) & $+45$ & $+953$ \\
+3 & D1 engagement & 2 & 274 (38) & $+227$ & $+213$ \\
+4 & D3 ancienneté des engagés & 3 & 354 (81) & $+234$ & $+682$ \\
+5 & \textbf{D4 mono / multi et engagement (retenu)} & 3 & 353 (81) & $+236$ & $+683$ \\
+6 & D7 mono / multi et crédit amortissable & 3 & 265 (86) & $+282$ & $+782$ \\
+7 & D0 aucune segmentation (modèle unique) & 1 & --- & $+423$ & \textbf{0} \\
+8 & D6 mono / multi et ancienneté & 3 & 162 (86) & $+436$ & $+936$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \section{Pré-sélection des variables : détail par segment}\label{ann:preselection}
 
 Les tableaux de cette annexe détaillent la pré-sélection décrite en section~\ref{sec:desc}. L'IV y est calculée sur les déciles de chaque variable (une classe par modalité pour les variables qualitatives ou à dix valeurs au plus), avant toute discrétisation : elle est donc plus élevée que l'IV des variables découpées (annexe~\ref{ann:discretisation}).
