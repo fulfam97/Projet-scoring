@@ -2,11 +2,11 @@
   "chr": {
     "type": "num",
     "bornes": [
-      587.5,
-      610.5,
-      636.5,
-      666.5,
-      691.5
+      584.5,
+      607.5,
+      624.5,
+      641.5,
+      657.5
     ],
     "missing": null,
     "methode": "jenks + regroupement"

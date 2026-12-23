@@ -1,28 +1,57 @@
 {
-  "MINSOLDE_PAR": {
+  "solde_DAV_moyen": {
     "type": "num",
     "bornes": [
-      -330.0,
-      63000.0
+      770.0,
+      3500.0
     ],
-    "missing": "]-inf ; -330]",
-    "methode": "quantiles"
+    "missing": "]-inf ; 770]",
+    "methode": "xgb"
   },
-  "anciennete_jour_sain_M0": {
-    "type": "num",
-    "bornes": [
-      390.0,
-      1100.0
+  "CODITDBDF_PAR": {
+    "type": "quali",
+    "groupes": {
+      "0000": "G1",
+      "0002": "G2"
+    },
+    "ordre": [
+      "G1",
+      "G2"
     ],
-    "missing": "]1100 ; +inf]",
-    "methode": "arbre"
+    "missing": "G2",
+    "methode": "modalites"
   },
   "ENCOURS_PAR": {
     "type": "num",
     "bornes": [
-      56000.0
+      4000.0,
+      150000.0
     ],
-    "missing": "]-inf ; 5.6e+04]",
+    "missing": "]-inf ; 4000]",
+    "methode": "xgb"
+  },
+  "ARR_TENDANCE": {
+    "type": "quali",
+    "groupes": {
+      "ancien_seul": "G2",
+      "aucun": "G1",
+      "recent_seul": "G3",
+      "recurrent": "G3"
+    },
+    "ordre": [
+      "G1",
+      "G2",
+      "G3"
+    ],
+    "missing": "G3",
+    "methode": "modalites"
+  },
+  "anciennete_jour_sain_M0": {
+    "type": "num",
+    "bornes": [
+      669.0
+    ],
+    "missing": "]669 ; +inf]",
     "methode": "quantiles + regroupement"
   },
   "CAUSE_SAIN_M0": {
@@ -40,41 +69,12 @@
     "missing": "G1",
     "methode": "modalites"
   },
-  "solde_DAV_moyen": {
+  "CRTAD_AG_NBJDE_BB": {
     "type": "num",
     "bornes": [
-      770.0
+      4.5
     ],
-    "missing": "]-inf ; 770]",
-    "methode": "xgb + regroupement"
-  },
-  "CODITDBDF_PAR": {
-    "type": "quali",
-    "groupes": {
-      "0000": "G1",
-      "0002": "G2"
-    },
-    "ordre": [
-      "G1",
-      "G2"
-    ],
-    "missing": "G2",
-    "methode": "modalites"
-  },
-  "TX_UTIL_DAV": {
-    "type": "num",
-    "bornes": [
-      0.0
-    ],
-    "missing": "]0 ; +inf]",
-    "methode": "modalites"
-  },
-  "RATIO_ECR": {
-    "type": "num",
-    "bornes": [
-      0.95
-    ],
-    "missing": null,
-    "methode": "xgb"
+    "missing": "]4.5 ; +inf]",
+    "methode": "arbre"
   }
 }

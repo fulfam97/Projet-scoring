@@ -544,3 +544,50 @@ def stabilite_segment(dev: pl.DataFrame, oot: pl.DataFrame, target: str = "ddefa
                        "indice": psi, "lecture": lecture_psi(psi), "n_classes": det.height,
                        "iv_dev": _iv(a, dev[target]), "iv_oot": _iv(b, oot[target])})
     return pl.DataFrame(lignes).with_columns(delta_iv=pl.col("iv_oot") - pl.col("iv_dev")), details
+
+
+# ---------------------------------------------------------------------------
+# Backtesting du pouvoir discriminant entre développement et OOT (ch. 9.1)
+# ---------------------------------------------------------------------------
+
+def test_degradation_gini(y_ref, s_ref, y_oot, s_oot) -> dict:
+    """Backtesting du pouvoir discriminant sur échantillons indépendants (cours 9.1.1 à 9.1.3) :
+    - ΔGini_rel = (Gini_ref − Gini_oot) / Gini_ref ;
+    - statistique Z_t = (AUC_ref − AUC_oot) / sqrt(Var_HM(AUC_ref) + Var_HM(AUC_oot)) ~ N(0, 1) sous H0 ;
+    - zone d'alerte : Vert (< 10 %), Orange (10 % à 20 %), Rouge (> 20 %)."""
+    from utils.models import auc_hanley_mcneil
+
+    y_r, s_r = np.asarray(y_ref, dtype=int), np.asarray(s_ref, dtype=float)
+    y_o, s_o = np.asarray(y_oot, dtype=int), np.asarray(s_oot, dtype=float)
+    n1_r, n0_r = int(y_r.sum()), int(y_r.size - y_r.sum())
+    n1_o, n0_o = int(y_o.sum()), int(y_o.size - y_o.sum())
+    auc_r, auc_o = float(roc_auc_score(y_r, s_r)), float(roc_auc_score(y_o, s_o))
+    g_r, g_o = 2 * auc_r - 1, 2 * auc_o - 1
+    se = np.sqrt(auc_hanley_mcneil(auc_r, n0_r, n1_r) ** 2 + auc_hanley_mcneil(auc_o, n0_o, n1_o) ** 2)
+    z = (auc_r - auc_o) / se if se > 0 else 0.0
+    p_bilat = float(2 * stats.norm.sf(abs(z)))
+    deg_rel = (g_r - g_o) / g_r if g_r > 0 else float("nan")
+    zone = "Vert (< 10 %)" if deg_rel < 0.10 else ("Orange (10–20 %)" if deg_rel <= 0.20 else "Rouge (> 20 %)")
+    return {
+        "n_ref": int(y_r.size), "n_defaut_ref": n1_r, "gini_ref": g_r,
+        "n_oot": int(y_o.size), "n_defaut_oot": n1_o, "gini_oot": g_o,
+        "delta_gini_pts": 100.0 * (g_o - g_r),
+        "degradation_rel_pct": 100.0 * deg_rel,
+        "z_hanley_mcneil": float(z), "p_value": p_bilat, "zone_alerte": zone,
+    }
+
+
+def backtesting_degradation_oot(ref_all: pl.DataFrame, oot_all: pl.DataFrame,
+                                target: str = "ddefaut_ndb", reference_nom: str = "dev") -> pl.DataFrame:
+    """Tableau de backtesting 9.1 par segment et sur le portefeuille consolidé (score continu, CHR, échelle maître)."""
+    lignes = []
+    segs = sorted(oot_all["segment"].unique().to_list())
+    groupes = [(s, ref_all.filter(pl.col("segment") == s), oot_all.filter(pl.col("segment") == s)) for s in segs]
+    groupes.append(("PORTEFEUILLE", ref_all, oot_all))
+    for nom_seg, sub_r, sub_o in groupes:
+        for niveau, col in (("1. Score continu (pd_score)", "pd_score"),
+                            ("2. CHR (taux_chr)", "taux_chr"),
+                            ("3. Échelle maître (grade)", "grade")):
+            res = test_degradation_gini(sub_r[target], sub_r[col], sub_o[target], sub_o[col])
+            lignes.append({"reference": reference_nom, "segment": nom_seg, "niveau": niveau, **res})
+    return pl.DataFrame(lignes)

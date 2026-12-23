@@ -1,51 +1,63 @@
 {
-  "TX_UTIL_DAV": {
+  "ARR_GDT": {
     "type": "num",
     "bornes": [
-      12.0
+      20.0,
+      44.0,
+      72.0
     ],
-    "missing": "]12 ; +inf]",
-    "methode": "quantiles + regroupement"
+    "missing": "]72 ; +inf]",
+    "methode": "arbre + regroupement"
   },
-  "ARR_TENDANCE": {
-    "type": "quali",
-    "groupes": {
-      "ancien_seul": "G2",
-      "aucun": "G1",
-      "recent_seul": "G3",
-      "recurrent": "G3"
-    },
-    "ordre": [
-      "G1",
-      "G2",
-      "G3"
+  "CRTAD_AG_NBJDE_BB": {
+    "type": "num",
+    "bornes": [
+      4.75,
+      20.75,
+      81.75
     ],
-    "missing": "G2",
-    "methode": "modalites"
+    "missing": "]81.75 ; +inf]",
+    "methode": "arbre"
+  },
+  "CRTAE_AG_SLDEPA": {
+    "type": "num",
+    "bornes": [
+      5700.0,
+      52000.0
+    ],
+    "missing": "]-inf ; 5700]",
+    "methode": "xgb + regroupement"
+  },
+  "MINSOLDE_PAR": {
+    "type": "num",
+    "bornes": [
+      -670.0,
+      2300.0,
+      27000.0,
+      54000.0
+    ],
+    "missing": "]-inf ; -670]",
+    "methode": "quantiles + regroupement"
   },
   "horsbilan": {
     "type": "num",
     "bornes": [
-      199.98
+      190.0
     ],
-    "missing": "]-inf ; 199.98]",
-    "methode": "xgb"
+    "missing": "]-inf ; 190]",
+    "methode": "arbre"
   },
-  "ANCIENNETE_modif": {
-    "type": "num",
-    "bornes": [
-      44.0,
-      170.0
+  "CODITDBDF_PAR": {
+    "type": "quali",
+    "groupes": {
+      "0000": "G1",
+      "0002": "G2"
+    },
+    "ordre": [
+      "G1",
+      "G2"
     ],
-    "missing": "]-inf ; 44]",
-    "methode": "xgb + regroupement"
-  },
-  "Dfo_max_Mm4_Mm36": {
-    "type": "num",
-    "bornes": [
-      0.0
-    ],
-    "missing": "]-inf ; 0]",
+    "missing": "G2",
     "methode": "modalites"
   },
   "CAUSE_SAIN_M0": {
@@ -63,17 +75,45 @@
     "missing": "G1",
     "methode": "modalites"
   },
-  "CODITDBDF_PAR": {
+  "RATIO_ECR": {
+    "type": "num",
+    "bornes": [
+      0.48638559508124724,
+      0.8
+    ],
+    "missing": "]-inf ; 0.486386]",
+    "methode": "quantiles"
+  },
+  "TX_UTIL_DAV": {
+    "type": "num",
+    "bornes": [
+      18.0
+    ],
+    "missing": "]18 ; +inf]",
+    "methode": "arbre + regroupement"
+  },
+  "ARR_TENDANCE": {
     "type": "quali",
     "groupes": {
-      "0000": "G1",
-      "0002": "G2"
+      "ancien_seul": "G2",
+      "aucun": "G1",
+      "recent_seul": "G3",
+      "recurrent": "G3"
     },
     "ordre": [
       "G1",
-      "G2"
+      "G2",
+      "G3"
     ],
     "missing": "G2",
+    "methode": "modalites"
+  },
+  "Dfo_max_Mm4_Mm36": {
+    "type": "num",
+    "bornes": [
+      0.0
+    ],
+    "missing": "]-inf ; 0]",
     "methode": "modalites"
   },
   "nb_CB_diff": {
@@ -83,52 +123,5 @@
     ],
     "missing": "]-inf ; 0]",
     "methode": "modalites"
-  },
-  "RATIO_ECR": {
-    "type": "num",
-    "bornes": [
-      0.49,
-      0.8
-    ],
-    "missing": "]-inf ; 0.49]",
-    "methode": "quantiles"
-  },
-  "ARR_GDT": {
-    "type": "num",
-    "bornes": [
-      0.25,
-      44.0
-    ],
-    "missing": "]44 ; +inf]",
-    "methode": "arbre"
-  },
-  "CRTAE_AG_SLDEPA": {
-    "type": "num",
-    "bornes": [
-      20000.0,
-      110000.0
-    ],
-    "missing": "]-inf ; 2e+04]",
-    "methode": "xgb"
-  },
-  "MINSOLDE_PAR": {
-    "type": "num",
-    "bornes": [
-      -620.0,
-      29000.0,
-      52000.0,
-      80000.0
-    ],
-    "missing": "]-inf ; -620]",
-    "methode": "arbre + regroupement"
-  },
-  "CRTAD_AG_NBJDE_BB": {
-    "type": "num",
-    "bornes": [
-      4.8,
-      82.0
-    ],
-    "missing": "]82 ; +inf]",
-    "methode": "arbre + regroupement"
   }
 }

@@ -1,0 +1,1046 @@
+{
+  "SA": {
+    "n_vars_candidates": 21,
+    "params_ancien": {
+      "max_depth": 3,
+      "learning_rate": 0.1,
+      "min_child_weight": 5,
+      "subsample": 1.0,
+      "colsample_bytree": 0.5,
+      "reg_lambda": 1.0,
+      "gamma": 0.0
+    },
+    "params_nouveau": {
+      "max_depth": 4,
+      "learning_rate": 0.01,
+      "min_child_weight": 5,
+      "subsample": 0.8,
+      "colsample_bytree": 0.7,
+      "reg_lambda": 1.0,
+      "gamma": 0.0
+    },
+    "n_arbres_ancien": 91,
+    "n_arbres_nouveau": 26,
+    "xgb_gini": {
+      "cv3_archive_v1": 0.6819859567212038,
+      "cv3_ancien": 0.6743817852447584,
+      "cv3_nouveau": 0.6766729837131891,
+      "ecart_cv3_pts": 0.229,
+      "cv5_ancien": 0.6670432375192132,
+      "cv5_nouveau": 0.6351410790535741,
+      "ecart_cv5_pts": -3.19,
+      "test_ancien": 0.7841690134661745,
+      "test_nouveau": 0.780889304662997,
+      "ecart_test_pts": -0.328
+    },
+    "permutation": {
+      "spearman_rho": 0.3116883116883117,
+      "spearman_pvalue": 0.1689996578248454,
+      "communs_top15": 11,
+      "top15_ancien": [
+        {
+          "variable": "solde_DAV_moyen",
+          "perte_gini": 0.024862676783910253
+        },
+        {
+          "variable": "Dfo_max_Mm4_Mm36",
+          "perte_gini": 0.02254755372394155
+        },
+        {
+          "variable": "SOLDE_EVOLUTION_T_vs_T4",
+          "perte_gini": 0.020358848379098116
+        },
+        {
+          "variable": "CODITDBDF_PAR",
+          "perte_gini": 0.0190610937643493
+        },
+        {
+          "variable": "ENCOURS_PAR",
+          "perte_gini": 0.017051324731380223
+        },
+        {
+          "variable": "CRTAD_AG_NBJDE_BA",
+          "perte_gini": 0.012575621039581254
+        },
+        {
+          "variable": "ARR_TENDANCE",
+          "perte_gini": 0.009076246670952259
+        },
+        {
+          "variable": "anciennete_jour_sain_M0",
+          "perte_gini": 0.008111827302782638
+        },
+        {
+          "variable": "SOLDE_PENTE_3T",
+          "perte_gini": 0.007584488933786293
+        },
+        {
+          "variable": "RATIO_SOLDE_MOYEN_SUR_EPARGNE",
+          "perte_gini": 0.0072870270456422805
+        },
+        {
+          "variable": "MINSOLDE_PAR",
+          "perte_gini": 0.0070826923959959485
+        },
+        {
+          "variable": "CAUSE_SAIN_M0",
+          "perte_gini": 0.006264923317108928
+        },
+        {
+          "variable": "SOLDE_EVOLUTION_T_vs_T1",
+          "perte_gini": 0.006190737211865116
+        },
+        {
+          "variable": "ANCIENNETE_modif",
+          "perte_gini": 0.004977930709890654
+        },
+        {
+          "variable": "CRTAD_AG_NBJDE_BB",
+          "perte_gini": 0.004472546836256708
+        }
+      ],
+      "top15_nouveau": [
+        {
+          "variable": "CRTAD_AG_NBJDE_BA",
+          "perte_gini": 0.05798311369271732
+        },
+        {
+          "variable": "MINSOLDE_PAR",
+          "perte_gini": 0.05450138901643851
+        },
+        {
+          "variable": "Dfo_max_Mm4_Mm36",
+          "perte_gini": 0.05038614083019555
+        },
+        {
+          "variable": "solde_DAV_moyen",
+          "perte_gini": 0.034592966525851684
+        },
+        {
+          "variable": "anciennete_jour_sain_M0",
+          "perte_gini": 0.023316104555055485
+        },
+        {
+          "variable": "ENCOURS_PAR",
+          "perte_gini": 0.01911519078886943
+        },
+        {
+          "variable": "RATIO_ECR",
+          "perte_gini": 0.014685548489301037
+        },
+        {
+          "variable": "CRTAD_AG_NBJDE_BB",
+          "perte_gini": 0.014684400541831155
+        },
+        {
+          "variable": "ARR_TENDANCE",
+          "perte_gini": 0.010137524106896788
+        },
+        {
+          "variable": "NBJ_ARR_MAX_13_48M",
+          "perte_gini": 0.00749078772155376
+        },
+        {
+          "variable": "RATIO_SOLDE_MOYEN_SUR_EPARGNE",
+          "perte_gini": 0.006989565157498334
+        },
+        {
+          "variable": "CRTAD_AG_NBJDE_BC",
+          "perte_gini": 0.005239375746165753
+        },
+        {
+          "variable": "SOLDE_VOLATILITE_3T",
+          "perte_gini": 0.00367127950224988
+        },
+        {
+          "variable": "CAUSE_SAIN_M0",
+          "perte_gini": 0.003331343557718758
+        },
+        {
+          "variable": "ANCIENNETE_modif",
+          "perte_gini": 0.0029736144274036926
+        }
+      ]
+    },
+    "modeles_v2": {
+      "L3": {
+        "variables": [
+          "MINSOLDE_PAR",
+          "anciennete_jour_sain_M0",
+          "CRTAD_AG_NBJDE_BA",
+          "CRTAD_AG_NBJDE_BB",
+          "RATIO_SOLDE_MOYEN_SUR_EPARGNE",
+          "CODITDBDF_PAR",
+          "SOLDE_PENTE_3T"
+        ],
+        "n_vars": 7,
+        "gini_cv": 0.6194093137386132,
+        "ecart_vs_actuel_pts": -0.258
+      },
+      "L4": {
+        "variables": [
+          "anciennete_jour_sain_M0",
+          "CRTAD_AG_NBJDE_BB",
+          "RATIO_SOLDE_MOYEN_SUR_EPARGNE",
+          "CODITDBDF_PAR",
+          "SOLDE_PENTE_3T",
+          "CRTAD_AG_NBJDE_BA",
+          "MINSOLDE_PAR"
+        ],
+        "n_vars": 7,
+        "gini_cv": 0.6194973652067621,
+        "ecart_vs_actuel_pts": 0.589
+      },
+      "L6": {
+        "variables": [
+          "MINSOLDE_PAR",
+          "Dfo_max_Mm4_Mm36",
+          "anciennete_jour_sain_M0",
+          "RATIO_ECR",
+          "CRTAD_AG_NBJDE_BB",
+          "SOLDE_PENTE_3T"
+        ],
+        "n_vars": 6,
+        "gini_cv": 0.6151983235652265,
+        "ecart_vs_actuel_pts": -4.013
+      },
+      "variante_retenue": "L3 (stepwise guidé)",
+      "variables_retenues": [
+        "MINSOLDE_PAR",
+        "anciennete_jour_sain_M0",
+        "CRTAD_AG_NBJDE_BA",
+        "CRTAD_AG_NBJDE_BB",
+        "RATIO_SOLDE_MOYEN_SUR_EPARGNE",
+        "CODITDBDF_PAR",
+        "SOLDE_PENTE_3T"
+      ],
+      "n_indicatrices": 8,
+      "gini_cv_retenue": 0.6194093137386132,
+      "gini_test_logit_retenue": 0.7314922416809668,
+      "coefficients_monotones": true,
+      "n_modalites_p_sup_5pct": 0
+    },
+    "comparaison_actuel": {
+      "variante_actuelle": "L6 (guidé depuis zéro)",
+      "variables_actuelles": [
+        "solde_DAV_moyen",
+        "CODITDBDF_PAR",
+        "ENCOURS_PAR",
+        "ARR_TENDANCE",
+        "anciennete_jour_sain_M0",
+        "CAUSE_SAIN_M0",
+        "CRTAD_AG_NBJDE_BB"
+      ],
+      "gini_cv_L3_actuel": 0.6219854447955124,
+      "gini_cv_L4_actuel": 0.6136032709287225,
+      "gini_cv_L6_actuel": 0.6553309373401772,
+      "gini_cv_retenue_actuel": 0.6553309373401772,
+      "gini_test_logit_actuel": 0.7532513018765359,
+      "variante_identique": false,
+      "variables_set_identiques": false,
+      "variables_ordre_identiques": false,
+      "variables_ajoutees": [
+        "MINSOLDE_PAR",
+        "CRTAD_AG_NBJDE_BA",
+        "RATIO_SOLDE_MOYEN_SUR_EPARGNE",
+        "SOLDE_PENTE_3T"
+      ],
+      "variables_retirees": [
+        "solde_DAV_moyen",
+        "ENCOURS_PAR",
+        "ARR_TENDANCE",
+        "CAUSE_SAIN_M0"
+      ],
+      "ecart_gini_cv_retenue_pts": -3.592,
+      "ecart_gini_test_logit_pts": -2.176
+    },
+    "duree_sec": 147.8
+  },
+  "SB": {
+    "n_vars_candidates": 38,
+    "params_ancien": {
+      "max_depth": 6,
+      "learning_rate": 0.01,
+      "min_child_weight": 10,
+      "subsample": 0.6,
+      "colsample_bytree": 0.7,
+      "reg_lambda": 10.0,
+      "gamma": 0.5
+    },
+    "params_nouveau": {
+      "max_depth": 6,
+      "learning_rate": 0.01,
+      "min_child_weight": 10,
+      "subsample": 0.6,
+      "colsample_bytree": 0.7,
+      "reg_lambda": 10.0,
+      "gamma": 0.5
+    },
+    "n_arbres_ancien": 860,
+    "n_arbres_nouveau": 860,
+    "xgb_gini": {
+      "cv3_archive_v1": 0.8592498077965236,
+      "cv3_ancien": 0.859103225655693,
+      "cv3_nouveau": 0.859103225655693,
+      "ecart_cv3_pts": 0.0,
+      "cv5_ancien": 0.8608241241687598,
+      "cv5_nouveau": 0.8608241241687598,
+      "ecart_cv5_pts": 0.0,
+      "test_ancien": 0.8632096214709573,
+      "test_nouveau": 0.8632096214709573,
+      "ecart_test_pts": 0.0
+    },
+    "permutation": {
+      "spearman_rho": 1.0,
+      "spearman_pvalue": 0.0,
+      "communs_top15": 15,
+      "top15_ancien": [
+        {
+          "variable": "ARR_GDT",
+          "perte_gini": 0.014233806249820647
+        },
+        {
+          "variable": "anciennete_jour_sain_M0",
+          "perte_gini": 0.00652616477890533
+        },
+        {
+          "variable": "CRTAE_AG_SLDEPA",
+          "perte_gini": 0.005066947587696724
+        },
+        {
+          "variable": "CRTAD_AG_NBJDE_BB",
+          "perte_gini": 0.004107228881081548
+        },
+        {
+          "variable": "RATIO_ECR",
+          "perte_gini": 0.003768696284907369
+        },
+        {
+          "variable": "bilan",
+          "perte_gini": 0.0036068770833447726
+        },
+        {
+          "variable": "engagement",
+          "perte_gini": 0.003580243370080183
+        },
+        {
+          "variable": "NBJ_ARR_MAX_13_48M",
+          "perte_gini": 0.002922933669900796
+        },
+        {
+          "variable": "CRTAD_IND_0042",
+          "perte_gini": 0.0029094616654242954
+        },
+        {
+          "variable": "RATIO_SOLDE_MOYEN_SUR_EPARGNE",
+          "perte_gini": 0.0028464974986289527
+        },
+        {
+          "variable": "horsbilan",
+          "perte_gini": 0.0028278797573178414
+        },
+        {
+          "variable": "TX_UTIL_DAV",
+          "perte_gini": 0.0024640322045553107
+        },
+        {
+          "variable": "CODITDBDF_PAR",
+          "perte_gini": 0.002243075816355655
+        },
+        {
+          "variable": "CRTAD_AG_MVTAFF_IND_0010",
+          "perte_gini": 0.002201806489782676
+        },
+        {
+          "variable": "CAUSE_SAIN_M0",
+          "perte_gini": 0.001997942222425797
+        }
+      ],
+      "top15_nouveau": [
+        {
+          "variable": "ARR_GDT",
+          "perte_gini": 0.014233806249820647
+        },
+        {
+          "variable": "anciennete_jour_sain_M0",
+          "perte_gini": 0.00652616477890533
+        },
+        {
+          "variable": "CRTAE_AG_SLDEPA",
+          "perte_gini": 0.005066947587696724
+        },
+        {
+          "variable": "CRTAD_AG_NBJDE_BB",
+          "perte_gini": 0.004107228881081548
+        },
+        {
+          "variable": "RATIO_ECR",
+          "perte_gini": 0.003768696284907369
+        },
+        {
+          "variable": "bilan",
+          "perte_gini": 0.0036068770833447726
+        },
+        {
+          "variable": "engagement",
+          "perte_gini": 0.003580243370080183
+        },
+        {
+          "variable": "NBJ_ARR_MAX_13_48M",
+          "perte_gini": 0.002922933669900796
+        },
+        {
+          "variable": "CRTAD_IND_0042",
+          "perte_gini": 0.0029094616654242954
+        },
+        {
+          "variable": "RATIO_SOLDE_MOYEN_SUR_EPARGNE",
+          "perte_gini": 0.0028464974986289527
+        },
+        {
+          "variable": "horsbilan",
+          "perte_gini": 0.0028278797573178414
+        },
+        {
+          "variable": "TX_UTIL_DAV",
+          "perte_gini": 0.0024640322045553107
+        },
+        {
+          "variable": "CODITDBDF_PAR",
+          "perte_gini": 0.002243075816355655
+        },
+        {
+          "variable": "CRTAD_AG_MVTAFF_IND_0010",
+          "perte_gini": 0.002201806489782676
+        },
+        {
+          "variable": "CAUSE_SAIN_M0",
+          "perte_gini": 0.001997942222425797
+        }
+      ]
+    },
+    "modeles_v2": {
+      "L3": {
+        "variables": [
+          "solde_crediteur",
+          "ARR_GDT",
+          "TX_UTIL_DAV",
+          "bilan",
+          "CRTAD_AG_MVTAFF_IND_0010",
+          "anciennete_jour_sain_M0",
+          "CODITDBDF_PAR",
+          "CRTAE_AG_SLDEPA",
+          "CRTAD_AG_NBJDE_BB",
+          "RATIO_ECR",
+          "NBJ_ARR_MAX_13_48M"
+        ],
+        "n_vars": 11,
+        "gini_cv": 0.8387618343524568,
+        "ecart_vs_actuel_pts": 0.0
+      },
+      "L4": {
+        "variables": [
+          "solde_crediteur",
+          "TX_UTIL_DAV",
+          "bilan",
+          "CRTAD_AG_MVTAFF_IND_0010",
+          "CODITDBDF_PAR",
+          "RATIO_ECR",
+          "NBJ_ARR_MAX_13_48M"
+        ],
+        "n_vars": 7,
+        "gini_cv": 0.803475610927036,
+        "ecart_vs_actuel_pts": 0.0
+      },
+      "L6": {
+        "variables": [
+          "ARR_GDT",
+          "anciennete_jour_sain_M0",
+          "CRTAE_AG_SLDEPA",
+          "CRTAD_AG_NBJDE_BB",
+          "RATIO_ECR",
+          "bilan",
+          "engagement",
+          "NBJ_ARR_MAX_13_48M",
+          "horsbilan",
+          "CODITDBDF_PAR"
+        ],
+        "n_vars": 10,
+        "gini_cv": 0.834368770349811,
+        "ecart_vs_actuel_pts": 0.0
+      },
+      "variante_retenue": "L3 (stepwise guidé)",
+      "variables_retenues": [
+        "solde_crediteur",
+        "ARR_GDT",
+        "TX_UTIL_DAV",
+        "bilan",
+        "CRTAD_AG_MVTAFF_IND_0010",
+        "anciennete_jour_sain_M0",
+        "CODITDBDF_PAR",
+        "CRTAE_AG_SLDEPA",
+        "CRTAD_AG_NBJDE_BB",
+        "RATIO_ECR",
+        "NBJ_ARR_MAX_13_48M"
+      ],
+      "n_indicatrices": 23,
+      "gini_cv_retenue": 0.8387618343524568,
+      "gini_test_logit_retenue": 0.8240140452973881,
+      "coefficients_monotones": true,
+      "n_modalites_p_sup_5pct": 0
+    },
+    "comparaison_actuel": {
+      "variante_actuelle": "L3 (stepwise guidé)",
+      "variables_actuelles": [
+        "solde_crediteur",
+        "ARR_GDT",
+        "TX_UTIL_DAV",
+        "bilan",
+        "CRTAD_AG_MVTAFF_IND_0010",
+        "anciennete_jour_sain_M0",
+        "CODITDBDF_PAR",
+        "CRTAE_AG_SLDEPA",
+        "CRTAD_AG_NBJDE_BB",
+        "RATIO_ECR",
+        "NBJ_ARR_MAX_13_48M"
+      ],
+      "gini_cv_L3_actuel": 0.8387618343524568,
+      "gini_cv_L4_actuel": 0.803475610927036,
+      "gini_cv_L6_actuel": 0.834368770349811,
+      "gini_cv_retenue_actuel": 0.8387618343524568,
+      "gini_test_logit_actuel": 0.8240140452973881,
+      "variante_identique": true,
+      "variables_set_identiques": true,
+      "variables_ordre_identiques": true,
+      "variables_ajoutees": [],
+      "variables_retirees": [],
+      "ecart_gini_cv_retenue_pts": 0.0,
+      "ecart_gini_test_logit_pts": 0.0
+    },
+    "duree_sec": 502.2
+  },
+  "SM": {
+    "n_vars_candidates": 39,
+    "params_ancien": {
+      "max_depth": 4,
+      "learning_rate": 0.01,
+      "min_child_weight": 5,
+      "subsample": 0.8,
+      "colsample_bytree": 0.7,
+      "reg_lambda": 1.0,
+      "gamma": 0.0
+    },
+    "params_nouveau": {
+      "max_depth": 4,
+      "learning_rate": 0.01,
+      "min_child_weight": 5,
+      "subsample": 0.8,
+      "colsample_bytree": 0.7,
+      "reg_lambda": 1.0,
+      "gamma": 0.0
+    },
+    "n_arbres_ancien": 222,
+    "n_arbres_nouveau": 222,
+    "xgb_gini": {
+      "cv3_archive_v1": 0.8140996150413761,
+      "cv3_ancien": 0.8240643370426208,
+      "cv3_nouveau": 0.8240643370426208,
+      "ecart_cv3_pts": 0.0,
+      "cv5_ancien": 0.8174265157398766,
+      "cv5_nouveau": 0.8174265157398766,
+      "ecart_cv5_pts": 0.0,
+      "test_ancien": 0.8392132373812424,
+      "test_nouveau": 0.8392132373812424,
+      "ecart_test_pts": 0.0
+    },
+    "permutation": {
+      "spearman_rho": 1.0,
+      "spearman_pvalue": 0.0,
+      "communs_top15": 15,
+      "top15_ancien": [
+        {
+          "variable": "CRTAD_IND_0038_min",
+          "perte_gini": 0.029971683797187176
+        },
+        {
+          "variable": "CRTAD_AG_NBJDE_BB_max",
+          "perte_gini": 0.01952973201295345
+        },
+        {
+          "variable": "ARR_GDT",
+          "perte_gini": 0.018286322178939683
+        },
+        {
+          "variable": "CAUSE_SAIN_M0",
+          "perte_gini": 0.010244520580091043
+        },
+        {
+          "variable": "horsbilan",
+          "perte_gini": 0.009655981602290375
+        },
+        {
+          "variable": "ENCOURS_PAR_max",
+          "perte_gini": 0.004113828006445397
+        },
+        {
+          "variable": "NBECR_EVOLUTION_A_vs_A1_min",
+          "perte_gini": 0.0035287307770529132
+        },
+        {
+          "variable": "SOLDE_EVOLUTION_T_vs_T1_max",
+          "perte_gini": 0.0030681622627931615
+        },
+        {
+          "variable": "SOLDE_RATIO_T_vs_HIST_max",
+          "perte_gini": 0.0019674285446097837
+        },
+        {
+          "variable": "NBJDE_RATIO_A_vs_A1_min",
+          "perte_gini": 0.0018416482846012495
+        },
+        {
+          "variable": "MINSOLDE_PAR",
+          "perte_gini": 0.001792838034448807
+        },
+        {
+          "variable": "SOLDE_VOLATILITE_3T_max",
+          "perte_gini": 0.0011044883528105176
+        },
+        {
+          "variable": "SOLDE_PENTE_3T_min",
+          "perte_gini": 0.0009555545126015197
+        },
+        {
+          "variable": "SOLDE_PENTE_5T",
+          "perte_gini": 0.000904866945135363
+        },
+        {
+          "variable": "NBJ_ARR_MAX_12M",
+          "perte_gini": 0.0008817133649348108
+        }
+      ],
+      "top15_nouveau": [
+        {
+          "variable": "CRTAD_IND_0038_min",
+          "perte_gini": 0.029971683797187176
+        },
+        {
+          "variable": "CRTAD_AG_NBJDE_BB_max",
+          "perte_gini": 0.01952973201295345
+        },
+        {
+          "variable": "ARR_GDT",
+          "perte_gini": 0.018286322178939683
+        },
+        {
+          "variable": "CAUSE_SAIN_M0",
+          "perte_gini": 0.010244520580091043
+        },
+        {
+          "variable": "horsbilan",
+          "perte_gini": 0.009655981602290375
+        },
+        {
+          "variable": "ENCOURS_PAR_max",
+          "perte_gini": 0.004113828006445397
+        },
+        {
+          "variable": "NBECR_EVOLUTION_A_vs_A1_min",
+          "perte_gini": 0.0035287307770529132
+        },
+        {
+          "variable": "SOLDE_EVOLUTION_T_vs_T1_max",
+          "perte_gini": 0.0030681622627931615
+        },
+        {
+          "variable": "SOLDE_RATIO_T_vs_HIST_max",
+          "perte_gini": 0.0019674285446097837
+        },
+        {
+          "variable": "NBJDE_RATIO_A_vs_A1_min",
+          "perte_gini": 0.0018416482846012495
+        },
+        {
+          "variable": "MINSOLDE_PAR",
+          "perte_gini": 0.001792838034448807
+        },
+        {
+          "variable": "SOLDE_VOLATILITE_3T_max",
+          "perte_gini": 0.0011044883528105176
+        },
+        {
+          "variable": "SOLDE_PENTE_3T_min",
+          "perte_gini": 0.0009555545126015197
+        },
+        {
+          "variable": "SOLDE_PENTE_5T",
+          "perte_gini": 0.000904866945135363
+        },
+        {
+          "variable": "NBJ_ARR_MAX_12M",
+          "perte_gini": 0.0008817133649348108
+        }
+      ]
+    },
+    "modeles_v2": {
+      "L3": {
+        "variables": [
+          "CRTAD_IND_0038_min",
+          "MINSOLDE_PAR",
+          "CRTAD_AG_NBJDE_BB_max",
+          "ARR_GDT",
+          "ARR_TENDANCE",
+          "ENCOURS_PAR_min",
+          "SOLDE_EVOLUTION_T_vs_T4_min",
+          "anciennete_jour_sain_M0",
+          "NBECR_EVOLUTION_A_vs_A1_min"
+        ],
+        "n_vars": 9,
+        "gini_cv": 0.7963225306027308,
+        "ecart_vs_actuel_pts": 0.0
+      },
+      "L4": {
+        "variables": [
+          "MINSOLDE_PAR",
+          "ARR_TENDANCE",
+          "ENCOURS_PAR_min",
+          "SOLDE_EVOLUTION_T_vs_T4_min",
+          "anciennete_jour_sain_M0",
+          "nb_crt_distincts",
+          "NBECR_EVOLUTION_A_vs_A1_min",
+          "CRTAD_IND_0038_min",
+          "CRTAD_AG_NBJDE_BB_max"
+        ],
+        "n_vars": 9,
+        "gini_cv": 0.7809152711520966,
+        "ecart_vs_actuel_pts": 0.0
+      },
+      "L6": {
+        "variables": [
+          "CRTAD_IND_0038_min",
+          "CRTAD_AG_NBJDE_BB_max",
+          "ARR_GDT",
+          "CAUSE_SAIN_M0",
+          "horsbilan",
+          "ENCOURS_PAR_max",
+          "NBECR_EVOLUTION_A_vs_A1_min",
+          "SOLDE_EVOLUTION_T_vs_T1_max"
+        ],
+        "n_vars": 8,
+        "gini_cv": 0.8239915715784141,
+        "ecart_vs_actuel_pts": 0.0
+      },
+      "variante_retenue": "L6 (guidé depuis zéro)",
+      "variables_retenues": [
+        "CRTAD_IND_0038_min",
+        "CRTAD_AG_NBJDE_BB_max",
+        "ARR_GDT",
+        "CAUSE_SAIN_M0",
+        "horsbilan",
+        "ENCOURS_PAR_max",
+        "NBECR_EVOLUTION_A_vs_A1_min",
+        "SOLDE_EVOLUTION_T_vs_T1_max"
+      ],
+      "n_indicatrices": 10,
+      "gini_cv_retenue": 0.8239915715784141,
+      "gini_test_logit_retenue": 0.8249934046851781,
+      "coefficients_monotones": true,
+      "n_modalites_p_sup_5pct": 0
+    },
+    "comparaison_actuel": {
+      "variante_actuelle": "L6 (guidé depuis zéro)",
+      "variables_actuelles": [
+        "CRTAD_IND_0038_min",
+        "CRTAD_AG_NBJDE_BB_max",
+        "ARR_GDT",
+        "CAUSE_SAIN_M0",
+        "horsbilan",
+        "ENCOURS_PAR_max",
+        "NBECR_EVOLUTION_A_vs_A1_min",
+        "SOLDE_EVOLUTION_T_vs_T1_max"
+      ],
+      "gini_cv_L3_actuel": 0.7963225306027308,
+      "gini_cv_L4_actuel": 0.7809152711520966,
+      "gini_cv_L6_actuel": 0.8239915715784141,
+      "gini_cv_retenue_actuel": 0.8239915715784141,
+      "gini_test_logit_actuel": 0.8249934046851781,
+      "variante_identique": true,
+      "variables_set_identiques": true,
+      "variables_ordre_identiques": true,
+      "variables_ajoutees": [],
+      "variables_retirees": [],
+      "ecart_gini_cv_retenue_pts": 0.0,
+      "ecart_gini_test_logit_pts": 0.0
+    },
+    "duree_sec": 172.8
+  },
+  "SU": {
+    "n_vars_candidates": 37,
+    "params_ancien": {
+      "max_depth": 6,
+      "learning_rate": 0.01,
+      "min_child_weight": 10,
+      "subsample": 0.6,
+      "colsample_bytree": 0.7,
+      "reg_lambda": 10.0,
+      "gamma": 0.5
+    },
+    "params_nouveau": {
+      "max_depth": 6,
+      "learning_rate": 0.01,
+      "min_child_weight": 1,
+      "subsample": 0.6,
+      "colsample_bytree": 0.9,
+      "reg_lambda": 10.0,
+      "gamma": 1.0
+    },
+    "n_arbres_ancien": 978,
+    "n_arbres_nouveau": 446,
+    "xgb_gini": {
+      "cv3_archive_v1": 0.8337896265534166,
+      "cv3_ancien": 0.8331542808907022,
+      "cv3_nouveau": 0.8336968835098357,
+      "ecart_cv3_pts": 0.054,
+      "cv5_ancien": 0.8315383080842436,
+      "cv5_nouveau": 0.8281861444347174,
+      "ecart_cv5_pts": -0.335,
+      "test_ancien": 0.8537553826862745,
+      "test_nouveau": 0.8548317160936352,
+      "ecart_test_pts": 0.108
+    },
+    "permutation": {
+      "spearman_rho": 0.9177335229966808,
+      "spearman_pvalue": 1.340015830405748e-15,
+      "communs_top15": 13,
+      "top15_ancien": [
+        {
+          "variable": "ARR_GDT",
+          "perte_gini": 0.015817245276511495
+        },
+        {
+          "variable": "CRTAD_AG_NBJDE_BB",
+          "perte_gini": 0.01150496435806565
+        },
+        {
+          "variable": "CRTAE_AG_SLDEPA",
+          "perte_gini": 0.011261597591541462
+        },
+        {
+          "variable": "MINSOLDE_PAR",
+          "perte_gini": 0.010942215621301621
+        },
+        {
+          "variable": "solde_DAV_moyen",
+          "perte_gini": 0.010812795729514834
+        },
+        {
+          "variable": "horsbilan",
+          "perte_gini": 0.010622521490957682
+        },
+        {
+          "variable": "anciennete_jour_sain_M0",
+          "perte_gini": 0.007665673491330294
+        },
+        {
+          "variable": "CODITDBDF_PAR",
+          "perte_gini": 0.005896679055204523
+        },
+        {
+          "variable": "CAUSE_SAIN_M0",
+          "perte_gini": 0.004602581378451931
+        },
+        {
+          "variable": "RATIO_ECR",
+          "perte_gini": 0.0040570183209297506
+        },
+        {
+          "variable": "TX_UTIL_DAV",
+          "perte_gini": 0.0037281618696940024
+        },
+        {
+          "variable": "bilan",
+          "perte_gini": 0.0034505756063584634
+        },
+        {
+          "variable": "CRTAD_AG_MVTAFF_IND_0010",
+          "perte_gini": 0.003104094764383336
+        },
+        {
+          "variable": "NBJ_ARR_MAX_13_48M",
+          "perte_gini": 0.0027615201420885917
+        },
+        {
+          "variable": "SOLDE_PENTE_3T",
+          "perte_gini": 0.002492606867589875
+        }
+      ],
+      "top15_nouveau": [
+        {
+          "variable": "MINSOLDE_PAR",
+          "perte_gini": 0.0182537392562085
+        },
+        {
+          "variable": "ARR_GDT",
+          "perte_gini": 0.013900143526153852
+        },
+        {
+          "variable": "CRTAD_AG_NBJDE_BB",
+          "perte_gini": 0.011670839487949492
+        },
+        {
+          "variable": "CRTAE_AG_SLDEPA",
+          "perte_gini": 0.011212647512522711
+        },
+        {
+          "variable": "anciennete_jour_sain_M0",
+          "perte_gini": 0.009909320020801648
+        },
+        {
+          "variable": "solde_DAV_moyen",
+          "perte_gini": 0.008672069230024216
+        },
+        {
+          "variable": "horsbilan",
+          "perte_gini": 0.006959542025693
+        },
+        {
+          "variable": "CODITDBDF_PAR",
+          "perte_gini": 0.00623295985486072
+        },
+        {
+          "variable": "TX_UTIL_DAV",
+          "perte_gini": 0.004262504036989423
+        },
+        {
+          "variable": "CAUSE_SAIN_M0",
+          "perte_gini": 0.0038297488916628985
+        },
+        {
+          "variable": "bilan",
+          "perte_gini": 0.0036654598725779364
+        },
+        {
+          "variable": "NBJ_ARR_MAX_12M",
+          "perte_gini": 0.0027200281585286978
+        },
+        {
+          "variable": "RATIO_ECR",
+          "perte_gini": 0.0025219752276489428
+        },
+        {
+          "variable": "CRTAD_AG_MVTAFF_IND_0010",
+          "perte_gini": 0.0023862446397047597
+        },
+        {
+          "variable": "ARR_TENDANCE",
+          "perte_gini": 0.0019441415647759364
+        }
+      ]
+    },
+    "modeles_v2": {
+      "L3": {
+        "variables": [
+          "MINSOLDE_PAR",
+          "ARR_GDT",
+          "CRTAD_AG_NBJDE_BB",
+          "CRTAE_AG_SLDEPA",
+          "horsbilan",
+          "CAUSE_SAIN_M0",
+          "CODITDBDF_PAR",
+          "ARR_TENDANCE",
+          "anciennete_jour_sain_M0"
+        ],
+        "n_vars": 9,
+        "gini_cv": 0.8058745165857699,
+        "ecart_vs_actuel_pts": 0.0
+      },
+      "L4": {
+        "variables": [
+          "horsbilan",
+          "CAUSE_SAIN_M0",
+          "CODITDBDF_PAR",
+          "ARR_TENDANCE",
+          "anciennete_jour_sain_M0",
+          "MINSOLDE_PAR",
+          "ARR_GDT",
+          "CRTAD_AG_NBJDE_BB"
+        ],
+        "n_vars": 8,
+        "gini_cv": 0.7988976246679218,
+        "ecart_vs_actuel_pts": -0.097
+      },
+      "L6": {
+        "variables": [
+          "MINSOLDE_PAR",
+          "ARR_GDT",
+          "CRTAD_AG_NBJDE_BB",
+          "CRTAE_AG_SLDEPA",
+          "horsbilan",
+          "CODITDBDF_PAR",
+          "CAUSE_SAIN_M0",
+          "NBJ_ARR_MAX_12M",
+          "RATIO_ECR",
+          "ARR_TENDANCE",
+          "Dfo_max_Mm4_Mm36"
+        ],
+        "n_vars": 11,
+        "gini_cv": 0.8055727080192989,
+        "ecart_vs_actuel_pts": -0.325
+      },
+      "variante_retenue": "L3 (stepwise guidé)",
+      "variables_retenues": [
+        "MINSOLDE_PAR",
+        "ARR_GDT",
+        "CRTAD_AG_NBJDE_BB",
+        "CRTAE_AG_SLDEPA",
+        "horsbilan",
+        "CAUSE_SAIN_M0",
+        "CODITDBDF_PAR",
+        "ARR_TENDANCE",
+        "anciennete_jour_sain_M0"
+      ],
+      "n_indicatrices": 21,
+      "gini_cv_retenue": 0.8058745165857699,
+      "gini_test_logit_retenue": 0.8279922443062795,
+      "coefficients_monotones": true,
+      "n_modalites_p_sup_5pct": 0
+    },
+    "comparaison_actuel": {
+      "variante_actuelle": "L6 (guidé depuis zéro)",
+      "variables_actuelles": [
+        "ARR_GDT",
+        "CRTAD_AG_NBJDE_BB",
+        "CRTAE_AG_SLDEPA",
+        "MINSOLDE_PAR",
+        "horsbilan",
+        "CODITDBDF_PAR",
+        "CAUSE_SAIN_M0",
+        "RATIO_ECR",
+        "TX_UTIL_DAV",
+        "ARR_TENDANCE",
+        "Dfo_max_Mm4_Mm36",
+        "nb_CB_diff"
+      ],
+      "gini_cv_L3_actuel": 0.8058745165857699,
+      "gini_cv_L4_actuel": 0.799870795045843,
+      "gini_cv_L6_actuel": 0.8088208043261085,
+      "gini_cv_retenue_actuel": 0.8088208043261085,
+      "gini_test_logit_actuel": 0.8271152367047683,
+      "variante_identique": false,
+      "variables_set_identiques": false,
+      "variables_ordre_identiques": false,
+      "variables_ajoutees": [
+        "anciennete_jour_sain_M0"
+      ],
+      "variables_retirees": [
+        "RATIO_ECR",
+        "TX_UTIL_DAV",
+        "Dfo_max_Mm4_Mm36",
+        "nb_CB_diff"
+      ],
+      "ecart_gini_cv_retenue_pts": -0.295,
+      "ecart_gini_test_logit_pts": 0.088
+    },
+    "duree_sec": 1401.3
+  }
+}

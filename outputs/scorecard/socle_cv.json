@@ -1,0 +1,26 @@
+{
+  "SA": {
+    "gini_cv_socle": 0.6108835688394876,
+    "gini_test_socle": 0.7268147829646243,
+    "n_coef_socle": 7,
+    "gini_cv_xgb": 0.6670432375192132
+  },
+  "SB": {
+    "gini_cv_socle": 0.8194814501824104,
+    "gini_test_socle": 0.8094751327023193,
+    "n_coef_socle": 19,
+    "gini_cv_xgb": 0.8608241241687598
+  },
+  "SM": {
+    "gini_cv_socle": 0.7926021649859121,
+    "gini_test_socle": 0.7728814012122021,
+    "n_coef_socle": 13,
+    "gini_cv_xgb": 0.8174265157398766
+  },
+  "SU": {
+    "gini_cv_socle": 0.8058745165857699,
+    "gini_test_socle": 0.8279922443062795,
+    "n_coef_socle": 21,
+    "gini_cv_xgb": 0.8315383080842436
+  }
+}

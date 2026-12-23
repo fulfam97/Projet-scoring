@@ -2,63 +2,47 @@
   "solde_crediteur": {
     "type": "num",
     "bornes": [
-      0.0,
-      1600.0
+      150.0,
+      5500.0,
+      8400.0,
+      26000.0
     ],
-    "missing": "]-inf ; 0]",
-    "methode": "quantiles + regroupement"
+    "missing": "]-inf ; 150]",
+    "methode": "xgb"
+  },
+  "ARR_GDT": {
+    "type": "num",
+    "bornes": [
+      66.0
+    ],
+    "missing": "]66 ; +inf]",
+    "methode": "xgb + regroupement"
   },
   "TX_UTIL_DAV": {
     "type": "num",
     "bornes": [
-      3.7,
       19.0
     ],
     "missing": "]19 ; +inf]",
     "methode": "arbre + regroupement"
   },
-  "ARR_GDT": {
+  "bilan": {
     "type": "num",
     "bornes": [
-      29.0
+      0.0,
+      13.0
     ],
-    "missing": "]29 ; +inf]",
-    "methode": "quantiles + regroupement"
+    "missing": "]13 ; +inf]",
+    "methode": "quantiles"
   },
-  "MINSOLDE_PAR": {
+  "CRTAD_AG_MVTAFF_IND_0010": {
     "type": "num",
     "bornes": [
-      2700.0,
-      37000.0
+      4300.0,
+      100000.0
     ],
-    "missing": "]-inf ; 2700]",
-    "methode": "arbre"
-  },
-  "CRTAE_AG_SLDEPA": {
-    "type": "num",
-    "bornes": [
-      5000.0,
-      55000.0,
-      160000.0
-    ],
-    "missing": "]-inf ; 5000]",
-    "methode": "xgb"
-  },
-  "ARR_TENDANCE": {
-    "type": "quali",
-    "groupes": {
-      "ancien_seul": "G2",
-      "aucun": "G1",
-      "recent_seul": "G3",
-      "recurrent": "G3"
-    },
-    "ordre": [
-      "G1",
-      "G2",
-      "G3"
-    ],
-    "missing": "G2",
-    "methode": "modalites"
+    "missing": "]-inf ; 4300]",
+    "methode": "xgb + regroupement"
   },
   "anciennete_jour_sain_M0": {
     "type": "num",
@@ -83,29 +67,41 @@
     "missing": "G2",
     "methode": "modalites"
   },
-  "bilan": {
+  "CRTAE_AG_SLDEPA": {
     "type": "num",
     "bornes": [
-      0.0
+      5000.0,
+      55000.0,
+      160000.0
     ],
-    "missing": "]0 ; +inf]",
-    "methode": "quantiles"
+    "missing": "]-inf ; 5000]",
+    "methode": "xgb"
+  },
+  "CRTAD_AG_NBJDE_BB": {
+    "type": "num",
+    "bornes": [
+      5.0
+    ],
+    "missing": "]5 ; +inf]",
+    "methode": "quantiles + regroupement"
   },
   "RATIO_ECR": {
     "type": "num",
     "bornes": [
-      0.99
+      0.23,
+      0.94
     ],
-    "missing": "]-inf ; 0.99]",
-    "methode": "xgb + regroupement"
+    "missing": "]0.23 ; 0.94]",
+    "methode": "arbre + regroupement"
   },
   "NBJ_ARR_MAX_13_48M": {
     "type": "num",
     "bornes": [
+      16.0,
       24.0,
       110.0
     ],
-    "missing": "]-inf ; 24]",
+    "missing": "]-inf ; 16]",
     "methode": "arbre + regroupement"
   }
 }

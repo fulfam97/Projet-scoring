@@ -137,7 +137,7 @@ Segmentation retenue (D4) & découpage de la population selon le nombre de titul
 \SA, \SB, \SM & segments de D4 : mono-détenus sans engagement, mono-détenus avec engagement, multi-détenus \\
 Modèles par segment & les trois modèles \SA, \SB{} et \SM, estimés chacun sur son segment \\
 Modèle unique (\SU) & un seul modèle estimé sur toute la population, sans segmentation, avec la méthode commune et sur les mêmes dossiers ; il sert de \textbf{référence} à chaque étape \\
-Régression par ordre de liaison, première grille & régression logistique construite sans le modèle concurrent (section~\ref{sec:socle}) et sa grille PDO (section~\ref{sec:grille_socle}) ; appelée \textbf{modèle socle} à partir de la section~\ref{sec:modele}, où elle sert de base au modèle final \\
+Régression par ordre de liaison & régression logistique construite sans le modèle concurrent (section~\ref{sec:socle}) ; appelée \textbf{modèle socle} à partir de la section~\ref{sec:modele}, où elle sert de base au modèle final \\
 Modèle final, grille finale & modèle socle enrichi grâce au modèle concurrent (variante L3 ou L6) et sa grille PDO (sections~\ref{sec:modele} et~\ref{sec:grille}) ; seuls utilisés pour la mise en classe, l'OOT et le calibrage \\
 D0 à D7 & découpages candidats étudiés pour la segmentation (D0 : aucune segmentation) \\
 \bottomrule
@@ -295,7 +295,7 @@ Pour le modèle propre aux multi-détenus, ce regroupement ne change rien : la c
 Nous cherchons la \textbf{meilleure segmentation} de la population en deux à quatre groupes, qui auront chacun leur propre modèle. « Meilleure » s'entend à la fois du point de vue \textbf{métier} (des clientèles identifiables et cohérentes) et du point de vue \textbf{statistique} (des groupes dont les risk drivers diffèrent réellement). La démarche procède en deux temps (tableau~\ref{tab:demarche_segmentation}) :
 \begin{itemize}
     \item \textbf{Trouver des candidats.} Trois approches complémentaires font émerger les coupures possibles : les logiques naturelles de la relation bancaire, testées variable par variable ; les croisements de variables proposés par un arbre de décision ; la structure de la population révélée sans la cible, par une analyse factorielle suivie d'une classification non supervisée.
-    \item \textbf{Tester les candidats.} Les coupures ainsi trouvées sont assemblées en sept découpages, fixés à l'avance, puis comparées par le test formel du cours (modèle poolé contre modèle avec interactions), complété par un contrôle de stabilité dans le temps.
+    \item \textbf{Tester les candidats.} Les coupures ainsi trouvées sont assemblées en sept découpages, fixés à l'avance, puis comparées par un test formel (modèle poolé contre modèle avec interactions), complété par un contrôle de stabilité dans le temps.
 \end{itemize}
 
 \begin{table}[H]
@@ -542,7 +542,7 @@ Le dernier critère porte sur la stabilité des écarts de risque entre segments
 La segmentation retenue est \textbf{D4} (tableau~\ref{tab:segments}). Elle repose sur trois arguments :
 \begin{itemize}
     \item \textbf{Métier et qualité de l'information :} les multi-détenus ne sont décrits que par des agrégats du foyer (médianes, minimum et maximum, listes de codes), les mono-détenus par des variables individuelles. Un modèle propre à \SM{} exploite directement l'information du foyer, sans l'aligner sur celle des individus. Chez les mono-détenus, l'engagement sépare deux relations bancaires différentes : aucune variable de crédit n'existe dans \SA.
-    \item \textbf{Test du cours :} D4 fait mieux que le modèle unique selon l'AIC (écart de 236 contre 423), et la paire \SA{} / \SB{} est la plus nettement séparée de toutes ($LR = 256$ pour 38 ddl).
+    \item \textbf{Test poolé contre interactions :} D4 fait mieux que le modèle unique selon l'AIC (écart de 236 contre 423), et la paire \SA{} / \SB{} est la plus nettement séparée de toutes ($LR = 256$ pour 38 ddl).
     \item \textbf{Volume :} chaque segment compte au moins 284 défauts ; \SM, le plus petit, appelle un modèle parcimonieux. Son apprentissage n'en compte que 199, juste sous les 200 défauts que le cours retient comme ordre de grandeur minimal. Son modèle final, à 14 coefficients, garde environ 14 défauts par coefficient, dans la fourchette de 10 à 20 de la règle de Peduzzi.
 \end{itemize}
 Le type de crédit (D2) reste l'\textbf{alternative} statistiquement la mieux classée : meilleur AIC (236 points devant D4), et seul découpage retrouvé sans la cible par l'AFDM et le k-means. Le choix de D4 privilégie l'homogénéité de l'information disponible dans chaque segment à ce gain d'ajustement.
@@ -575,9 +575,7 @@ Trois points de vigilance accompagnent cette décision :
     \item \textbf{Le gain de la segmentation n'est pas établi par le BIC :} les critères calculés sur l'apprentissage ne permettent pas de trancher entre segmentation et modèle unique. Nous construisons donc en parallèle un \textbf{modèle unique} (\SU), avec la méthode commune et sur les mêmes dossiers d'apprentissage et de test que les modèles par segment. Il figure comme \textbf{référence} dans les tableaux de synthèse de chaque section ; le bilan de la comparaison est dressé avec les performances (section~\ref{sec:modele_unique}).
 \end{itemize}
 
-Le \textbf{nombre « optimal » de segments} résulte d'un arbitrage entre biais et variance : chaque segment supplémentaire permet des risk drivers plus spécifiques, mais divise les défauts disponibles et multiplie les coefficients à estimer. Selon l'AIC, l'optimum est atteint à trois segments (passer à quatre avec D5 dégrade le critère) ; selon le BIC, plus sévère, c'est le modèle unique. Le volume impose une borne supplémentaire : avec 2\,294 défauts, un quatrième segment descendrait sous les 300 défauts. Les trois segments retenus se situent donc à la limite haute de ce que les données permettent.\\
-
-Avec davantage de ressources, en particulier un historique de défauts de plusieurs années, nous aurions retenu \textbf{quatre segments : D5}. Il sépare \SA, les mono-détenus engagés en facilités seules, les mono-détenus engagés en crédit amortissable, et \SM. D5 réunit les deux arguments de la décision : la séparation mono / multi-détenus, qui garde une information homogène dans chaque segment, et le type de crédit, meilleur découpage statistique (D2). Il ne cède aujourd'hui que 45 points d'AIC à D2, pour 43 coefficients de plus. Or la pénalité de l'AIC est fixe par coefficient, alors que le gain de vraisemblance d'une segmentation croît avec l'effectif : avec plus de défauts, ce retard s'effacerait. Sur quatre mois, le segment du crédit amortissable ne compte que 499 défauts, environ 350 en apprentissage, ce qui est trop peu pour un quatrième modèle stable.
+Le \textbf{nombre « optimal » de segments} résulte d'un arbitrage entre biais et variance : chaque segment de plus permet des risk drivers plus spécifiques, mais divise les défauts et multiplie les coefficients. Selon l'AIC, l'optimum est à trois segments (D2) ; selon le BIC, plus sévère, c'est le modèle unique. Le volume tranche : le meilleur découpage à quatre segments (D5, qui croise mono / multi-détenus et type de crédit) laisserait au crédit amortissable environ 350 défauts d'apprentissage, trop peu pour un modèle stable. Trois segments sont donc la limite haute de ce que permettent quatre mois de défauts ; avec un historique plus long, D5 serait le premier candidat.
 
 \subsection{Découpage des échantillons}\label{sec:echantillons}
 
@@ -721,7 +719,7 @@ La base fournit l'historique des clients sous forme de nombreuses fenêtres temp
     \item \textbf{Historique d'arriérés} : les huit fenêtres de jours d'arriérés sont résumées en quatre variables, le nombre de fenêtres avec un arriéré (\texttt{NB\_FENETRES\_ARR}), le maximum sur les douze derniers mois (\texttt{NBJ\_ARR\_MAX\_12M}), le maximum de 13 à 48 mois (\texttt{NBJ\_ARR\_MAX\_13\_48M}) et la tendance (\texttt{ARR\_TENDANCE} : aucun arriéré, arriérés anciens seulement, récents seulement ou récurrents).
     \item \textbf{Utilisation du découvert} (\texttt{TX\_UTIL\_DAV}) : solde débiteur rapporté au découvert autorisé. Un débit sans aucune autorisation reçoit une valeur extrême conventionnelle, placée dans la classe la plus risquée.
 \end{itemize}
-Toutes ces variables sont construites à partir d'informations connues à la date d'observation : elles ne peuvent pas contenir d'information future, ce qui écarte un soupçon de fuite malgré l'IV élevée de certaines d'entre elles. Pour le modèle unique, la variable de segmentation est ajoutée aux candidates, conformément au test du cours. Après l'exclusion de l'âge (section suivante) et ces regroupements, le nombre de variables candidates passe de 45 à 36 en \SA, de 54 à 45 en \SB, de 76 à 67 en \SM{} et de 53 à 45 pour \SU.
+Toutes ces variables sont construites à partir d'informations connues à la date d'observation : elles ne peuvent pas contenir d'information future, ce qui écarte un soupçon de fuite malgré l'IV élevée de certaines d'entre elles. Pour le modèle unique, la variable de segmentation est ajoutée aux candidates, comme dans le test de segmentation. Après l'exclusion de l'âge (section suivante) et ces regroupements, le nombre de variables candidates passe de 45 à 36 en \SA, de 54 à 45 en \SB, de 76 à 67 en \SM{} et de 53 à 45 pour \SU.
 
 \subsection{Variables interdites, âge et CSP}
 
@@ -744,7 +742,7 @@ Toutes les variables candidates sont \textbf{discrétisées} avant la modélisat
 Le cours recommande de partir d'un \textbf{découpage fin}, puis de fusionner des classes voisines jusqu'à respecter des règles de robustesse. Le découpage fin conditionne le résultat : les fusions peuvent réunir deux classes, mais jamais déplacer une borne. Plutôt que d'imposer une seule méthode, nous en construisons trois pour chaque variable numérique comptant plus de dix valeurs distinctes, puis nous retenons, variable par variable, celle qui donne le meilleur découpage final. Les quantiles et l'arbre viennent du cours ; le XGBoost univarié est un ajout du projet.\\
 \begin{itemize}
     \item \textbf{Modalités brutes :} les variables qualitatives et les variables numériques à au plus dix valeurs (indicateurs, petits compteurs) partent d'une classe par modalité. Les modalités qualitatives, qui n'ont pas d'ordre naturel, sont d'abord triées par taux de défaut.
-    \item \textbf{Quantiles :} la variable est coupée en vingt classes de même effectif, sans regarder la cible. C'est la méthode de base du cours : simple, reproductible et insensible aux valeurs extrêmes. Elle ignore en revanche où le risque change : une coupure utile peut tomber au milieu d'une classe, et une zone où le risque varie beaucoup sur peu de dossiers n'obtient qu'une seule classe. Quand une même valeur concentre beaucoup de dossiers (un solde nul, par exemple), plusieurs quantiles se confondent et la variable compte moins de vingt classes.
+    \item \textbf{Quantiles :} la variable est coupée en vingt classes de même effectif, sans regarder la cible. C'est la méthode de base : simple, reproductible et insensible aux valeurs extrêmes. Elle ignore en revanche où le risque change : une coupure utile peut tomber au milieu d'une classe, et une zone où le risque varie beaucoup sur peu de dossiers n'obtient qu'une seule classe. Quand une même valeur concentre beaucoup de dossiers (un solde nul, par exemple), plusieurs quantiles se confondent et la variable compte moins de vingt classes.
     \item \textbf{Arbre de décision univarié :} un arbre de classification (CART) explique le défaut par la seule variable. Il place ses coupures là où la séparation entre défauts et sains est la plus nette, dans la limite de vingt feuilles qui contiennent chacune au moins la moitié de la part minimale d'une classe finale (2,5\,\% des dossiers, 4\,\% en \SM). Ses bornes suivent donc le risque plutôt que l'effectif. En contrepartie, l'arbre procède pas à pas : la première coupure choisie conditionne les suivantes, et rien n'impose que le risque varie dans un seul sens, si bien que les fusions doivent parfois corriger des inversions.
     \item \textbf{XGBoost univarié :} un modèle de boosting explique le défaut par la seule variable, puis on lit ses bornes.
     \begin{itemize}
@@ -759,7 +757,7 @@ Chaque découpage fin est ensuite regroupé par la \textbf{même procédure}, qu
     \item \textbf{Effectif :} tant qu'une classe contient moins de 5\,\% des dossiers (8\,\% en \SM) ou moins de défauts que le minimum du segment (15 en \SA, 20 en \SB{} et pour \SU, 10 en \SM), la plus petite est fusionnée avec la voisine dont le taux de défaut est le plus proche. \SM, avec 199 défauts d'apprentissage, combine ainsi des classes plus larges et un seuil de défauts plus bas.
     \item \textbf{Monotonie :} une inversion du sens du risque entre deux classes voisines est fusionnée en priorité, qu'elle apparaisse sur toute la période d'apprentissage ou sur un seul mois. Le risque est ainsi monotone, et \textbf{l'ordre des classes est le même chaque mois} de janvier à avril.
     \item \textbf{Écart de risque :} tant que deux classes voisines diffèrent de moins de 30\,\% en taux de défaut relatif, calculé sur toute la période d'apprentissage, les deux plus proches sont fusionnées. C'est la règle du cours : un écart de 30\,\% en moyenne dans le temps, et un ordre conservé à chaque période. Aucune variable n'a été exemptée de ces règles.
-    \item \textbf{Stabilité en volume :} le découpage final n'est valide que si la répartition des dossiers entre classes varie peu d'un mois à l'autre (PSI mensuel inférieur à 0,10).
+    \item \textbf{Stabilité en volume :} le découpage final n'est valide que si la répartition des dossiers entre classes varie peu d'un mois à l'autre. Elle est mesurée par le \textbf{PSI} (\textit{Population Stability Index}), qui compare la répartition $p_c^{m}$ des dossiers d'un mois $m$ entre les classes $c$ à celle de toute la période d'apprentissage, $p_c$ : $\mathrm{PSI}_m = \sum_c (p_c^{m} - p_c) \ln(p_c^{m} / p_c)$. Il est nul quand les deux répartitions sont identiques ; les seuils usuels jugent la population stable sous 0,10, à surveiller de 0,10 à 0,25 et en dérive au-delà. Le découpage est retenu si le PSI de chaque mois reste sous 0,10.
 \end{enumerate}
 La valeur manquante forme sa propre classe si elle respecte les seuils d'effectif ; sinon, elle rejoint la classe dont le taux de défaut est le plus proche. Les seuils d'effectif et de défauts sont des conventions du projet, adaptées au volume de chaque segment : le cours demande un effectif minimal par classe sans fixer de barème. Une seule exception est faite à la règle des 5\,\% : pour les événements rares mais très risqués (défaut passé, arriérés, interdit bancaire, cause du retour au sain), une classe peut ne contenir que 0,5\,\% des dossiers, les autres règles restant inchangées. Fondre ces dossiers dans une classe plus large effacerait le signal : en \SB, la modalité \texttt{0002} de \texttt{CODITDBDF\_PAR} ne concerne que 0,6\,\% des dossiers, pour un taux de défaut de 18\,\% en apprentissage.
 
@@ -817,7 +815,7 @@ Modalités brutes & 5 & 6 & 5 & 10 \\
 \end{tabular}
 \end{table}
 
-Le tableau~\ref{tab:woe_exemple} illustre le résultat sur le taux d'utilisation du découvert en \SB{} (\texttt{TX\_UTIL\_DAV}). Les trois méthodes y donnent cinq classes, et l'arbre l'emporte au dernier filtre, avec la meilleure IV d'apprentissage (1,82 contre 1,79). Le taux de défaut croît d'une classe à la suivante, de 0,20\,\% à 5,9\,\%, et l'ordre se retrouve sur le test. Le WOE, positif pour les classes moins risquées que la moyenne, décroît régulièrement.
+Le tableau~\ref{tab:woe_exemple} illustre le résultat sur le taux d'utilisation du découvert en \SB{} (\texttt{TX\_UTIL\_DAV}). Les trois méthodes y donnent cinq classes, et l'arbre l'emporte au dernier filtre, avec la meilleure IV d'apprentissage (1,82 contre 1,79). Le taux de défaut croît d'une classe à la suivante, de 0,20\,\% à 5,9\,\%, et l'ordre se retrouve sur le test. Le WOE, positif pour les classes moins risquées que la moyenne, décroît régulièrement. Les tableaux de discrétisation de toutes les variables des grilles figurent en annexe~\ref{ann:woe}.
 
 \begin{table}[H]
 \centering
@@ -886,36 +884,21 @@ Les variables construites en section~\ref{sec:desc} tiennent leur rôle (tableau
 
 Chaque modèle est une \textbf{régression logistique} sur les variables discrétisées en section~\ref{sec:discretisation}. Chaque variable entre par des \textbf{indicatrices} de ses classes ; la classe la moins risquée sert de \textbf{référence}, si bien que tous les coefficients attendus sont positifs et croissent avec le risque. La sélection suit la même méthode pour les trois segments et pour le modèle unique ; elle ne s'appuie que sur l'apprentissage, le test restant réservé à la mesure de la performance.
 
-Le modèle est construit en deux temps. Cette section estime d'abord une régression par la seule démarche du cours : les variables y entrent par ordre de liaison avec la cible, sans recours à un autre modèle, et la section~\ref{sec:grille_socle} en tire une première grille. Le modèle concurrent (section~\ref{sec:xgb}) sert ensuite de guide pour enrichir cette régression. Le \textbf{modèle final} qui en résulte (section~\ref{sec:modele}) est le seul utilisé pour la grille finale, la mise en classe et le calibrage.
+Le modèle est construit en deux temps. Cette section estime d'abord une régression classique : les variables y entrent par ordre de liaison avec la cible, sans recours à un autre modèle. Le modèle concurrent (section~\ref{sec:xgb}) sert ensuite de guide pour enrichir cette régression. Le \textbf{modèle final} qui en résulte (section~\ref{sec:modele}) est le seul traduit en grille de score (section~\ref{sec:grille}) et utilisé pour la mise en classe et le calibrage.
 
 \subsection{Méthode}
 
-La régression est construite en deux étapes, fixées à l'avance (tableau~\ref{tab:param_selection}) :
+La régression est construite en deux étapes, fixées à l'avance :
 \begin{enumerate}
-    \item \textbf{Stepwise par ordre de liaison :} les variables sont proposées par IV d'apprentissage décroissante. Une variable entre si toutes ses modalités sont significatives au seuil de 5\,\%, si ses coefficients restent monotones et si elle fait gagner au moins 0,2 point de Gini en \textbf{validation croisée}. Un second passage réexamine les variables écartées une fois le modèle constitué.
+    \item \textbf{Stepwise par ordre de liaison :} les variables sont proposées par IV d'apprentissage décroissante. Une variable entre si toutes ses modalités sont significatives au seuil de 5\,\%, si ses coefficients restent monotones et si elle fait gagner au moins 0,2 point de Gini en \textbf{validation croisée} : le modèle est estimé sur quatre plis de l'apprentissage et prédit le cinquième, cinq fois de suite, et le Gini est calculé sur l'ensemble de ces prédictions. Un second passage réexamine les variables écartées une fois le modèle constitué.
     \item \textbf{Regroupement des modalités :} une modalité non significative, ou dont le coefficient rompt la monotonie, est fusionnée avec sa voisine. Les $p$-values sont calculées avec des erreurs standard groupées par client.
 \end{enumerate}
-Les cinq plis de la validation croisée sont tirés une seule fois, par client, sur tout l'apprentissage : chaque candidat est estimé sur quatre plis et prédit le cinquième, et le Gini est calculé sur l'ensemble des prédictions hors pli. La significativité et la monotonie sont lues sur le modèle estimé sur tout l'apprentissage. La régression retenue, comme plus loin le modèle final, est réestimée sur tout l'apprentissage, avec des erreurs standard groupées par client.
+Les cinq plis sont tirés une seule fois, par client, sur tout l'apprentissage, et servent à tous les candidats. La significativité et la monotonie sont lues sur le modèle estimé sur tout l'apprentissage. La régression retenue, comme plus loin le modèle final, est réestimée sur tout l'apprentissage, avec des erreurs standard groupées par client.
 
-\begin{table}[H]
-\centering
-\small
-\caption{Paramètres de la régression par ordre de liaison}
-\label{tab:param_selection}
-\begin{tabularx}{\textwidth}{lcX}
-\toprule
-\textbf{Paramètre} & \textbf{Valeur} & \textbf{Rôle} \\
-\midrule
-Seuil de significativité & 5\,\% & chaque modalité, erreurs standard groupées par client \\
-Validation croisée & 5 plis par client & juge le gain de Gini de chaque candidat, sans utiliser le test \\
-Gain minimal, ordre de liaison & 0,2 point & entrée d'une variable dans le modèle \\
-\bottomrule
-\end{tabularx}
-\end{table}
 
 \subsection{Modèles obtenus}
 
-Le tableau~\ref{tab:socle} résume les quatre régressions obtenues ; leurs coefficients figurent en annexe~\ref{ann:socle}. Elles comptent de 6 à 9 variables et de 7 à 21 coefficients, et passent les contrôles du cours : toutes les modalités sont significatives au seuil de 5\,\%, les coefficients croissent avec le risque dans chaque variable et aucun VIF ne dépasse 2,3. Leur Gini de validation croisée va de 0,611 en \SA{} à 0,819 en \SB.
+Le tableau~\ref{tab:socle} résume les quatre régressions obtenues ; leurs coefficients figurent en annexe~\ref{ann:socle}. Elles comptent de 6 à 9 variables et de 7 à 21 coefficients, et passent les contrôles attendus : toutes les modalités sont significatives au seuil de 5\,\%, les coefficients croissent avec le risque dans chaque variable et aucun VIF ne dépasse 2,3. Leur Gini de validation croisée va de 0,611 en \SA{} à 0,819 en \SB.
 
 \begin{table}[H]
 \centering
@@ -945,67 +928,11 @@ Gini de test & 0,727 & 0,809 & 0,773 & 0,828 \\
 \end{table}
 
 \begin{itemize}
-    \item \textbf{Un noyau commun de risk drivers :} l'ancienneté du retour au sain et un compteur de jours débiteurs entrent dans les quatre modèles ; les arriérés, le solde minimum et l'interdit bancaire dans trois sur quatre.
+    \item \textbf{Des risk drivers communs aux modèles :} l'ancienneté du retour au sain et un compteur de jours débiteurs entrent dans les quatre modèles ; les arriérés, le solde minimum et l'interdit bancaire dans trois sur quatre.
     \item \textbf{Les arriérés dominent là où ils entrent :} en \SB{} et dans le modèle unique, leur statistique LR (566 et 568) est plus de trois fois celle de la variable suivante ; en \SM, ils restent en tête (46). En \SA, où ils n'entrent pas, l'ancienneté du retour au sain est la variable la plus significative (86), devant le solde minimum (43).
     \item \textbf{\SM{} est le plus juste en volumétrie :} avec 199 défauts d'apprentissage, il dispose de 15 défauts par coefficient, et sa dernière variable, le nombre de crédits distincts (\texttt{nb\_crt\_distincts}), n'est significative qu'à $p = 0{,}03$.
     \item \textbf{Le test de \SA{} est favorable :} son Gini de test (0,727) dépasse de 12 points celui de la validation croisée, comme pour le modèle final (section~\ref{sec:modele}). La validation croisée, qui utilise les 316 défauts de l'apprentissage, reste la mesure de référence.
 \end{itemize}
-
-% =================================================================
-\newpage
-\section{Première grille de score}\label{sec:grille_socle}
-
-La régression logistique donne, pour chaque dossier, une probabilité de défaut. Pour l'usage opérationnel, elle est traduite en une \textbf{grille de score} : chaque classe de chaque variable reçoit un nombre entier de points, et le score d'un client est la somme des points de ses classes. Un chargé de clientèle peut ainsi recalculer le score à la main et voir d'où vient une note basse. Les quatre modèles suivent la même convention (tableau~\ref{tab:conventions}) : \textbf{méthode PDO}, avec un score de 600 pour une cote de 50 contre 1 et 20 points pour doubler la cote ; un score élevé signale un risque faible.
-
-\subsection{Méthode PDO}
-
-La régression logistique modélise le logarithme de la cote, $\ln\big(P(\text{sain}) / P(\text{défaut})\big) = -(\beta_0 + \sum_j \beta_j)$, comme une somme de coefficients. La méthode PDO (\textit{Points to Double the Odds}) en fait une échelle de points par une transformation affine :
-\begin{gather*}
-\text{Score} = \text{Offset} + \text{Factor} \times \ln(\text{cote}), \\
-\text{Factor} = \frac{\text{PDO}}{\ln 2} = 28{,}85, \qquad \text{Offset} = 600 - \text{Factor} \times \ln 50 = 487{,}1.
-\end{gather*}
-Chaque classe reçoit $-\text{Factor} \times \beta$ points, auxquels s'ajoute une part égale de $\text{Offset} - \text{Factor} \times \beta_0$, répartie entre les $k$ variables du modèle :
-\[
-\text{Points}_{\text{classe}} = -\text{Factor} \times \beta_{\text{classe}} + \frac{\text{Offset} - \text{Factor} \times \beta_0}{k}.
-\]
-La classe de référence ($\beta = 0$) reçoit donc le même nombre de points dans toutes les variables d'un modèle, et chaque classe plus risquée en perd d'autant plus que son coefficient est élevé. Les points sont arrondis à l'entier. Le score se relit directement en probabilité du modèle : un score de 600 correspond à une cote de 50, soit une PD de 1,96\,\%, et chaque tranche de 20 points divise la cote par deux quand on descend (580 : 3,8\,\% ; 620 : 0,99\,\%). Cette PD est celle du modèle sur l'échantillon de développement : elle ordonne les dossiers mais n'est pas calibrée (section~\ref{sec:intro}).
-
-\subsection{Grilles obtenues}
-
-Appliquée à la régression par ordre de liaison, la méthode PDO donne une \textbf{première grille} (tableau~\ref{tab:grille_socle} ; grilles complètes en annexe~\ref{ann:socle}).
-
-\begin{table}[H]
-\centering
-\small
-\setlength{\tabcolsep}{4pt}
-\caption{Première grille : grille PDO de la régression par ordre de liaison}
-\label{tab:grille_socle}
-\begin{tabular}{lrrrr}
-\toprule
- & \textbf{\SA} & \textbf{\SB} & \textbf{\SM} & \textbf{\SU{} (réf.)} \\
-\midrule
-Variables & 6 & 8 & 9 & 9 \\
-Points de chaque classe de référence & 115 & 89 & 83 & 80 \\
-Score possible (pire et meilleur profil) & 537 à 690 & 442 à 712 & 512 à 747 & 436 à 720 \\
-Variable la plus lourde & interdit bancaire & arriérés & \texttt{\footnotesize CRTAD\_IND\_0038\_min} & arriérés \\
-\quad part de l'étendue du score & 25\,\% & 20\,\% & 15\,\% & 19\,\% \\
-\midrule
-Gini de test, grille PDO arrondie & 0,728 & 0,810 & 0,773 & 0,828 \\
-KS de test & 0,620 & 0,669 & 0,665 & 0,692 \\
-Premier décile (test) : part des défauts & 58\,\% & 72\,\% & 64\,\% & 73\,\% \\
-\quad taux de défaut & 3,3\,\% & 8,9\,\% & 3,1\,\% & 6,4\,\% \\
-\bottomrule
-\end{tabular}
-\note{Part de l'étendue : écart entre les points maximal et minimal de la variable, rapporté à la somme de ces écarts.}
-\end{table}
-
-\begin{itemize}
-    \item \textbf{L'arrondi ne coûte rien :} le Gini de la grille en points entiers s'écarte de celui de la probabilité de 0,12 point au plus.
-    \item \textbf{Les scores couvrent de 150 à 285 points} : de 537 à 690 en \SA, dont les six variables n'ont que deux ou trois classes, jusqu'à 436 à 720 dans le modèle unique.
-    \item \textbf{Aucune variable ne domine la grille :} la plus lourde pèse de 15 à 25\,\% de l'étendue du score : l'interdit bancaire en \SA, les arriérés en \SB{} et dans le modèle unique, l'indicateur \texttt{CRTAD\_IND\_0038\_min} en \SM.
-    \item \textbf{Le risque se concentre déjà en bas de l'échelle :} le premier décile de score réunit de 58\,\% (\SA) à 73\,\% (modèle unique) des défauts du test.
-\end{itemize}
-Cette grille est lisible et passe les contrôles du cours. La section suivante mesure ce qu'elle laisse de côté, en la confrontant à un modèle sans contrainte de forme.
 
 % =================================================================
 \newpage
@@ -1017,12 +944,12 @@ Le cours impose de confronter la régression logistique à au moins un \textbf{m
 
 Le modèle concurrent est un \textbf{XGBoost} estimé sur les \textbf{valeurs brutes} des variables retenues à l'issue de la discrétisation (21 en \SA, 38 en \SB, 39 en \SM{} et 37 pour \SU), c'est-à-dire sans le découpage en classes. Les valeurs manquantes sont laissées telles quelles, XGBoost les traitant nativement ; les variables qualitatives, sans ordre naturel, sont remplacées par le WOE de leur classe, calculé sur l'échantillon d'estimation. Ses hyperparamètres sont choisis par \textbf{validation croisée à trois plis tirés par client}, sur trente combinaisons (profondeur, pas d'apprentissage, sous-échantillonnage, régularisation) ; le nombre d'arbres est fixé par arrêt anticipé sur l'échantillon de validation. Le test n'intervient dans aucun de ces choix.\\
 
-Ce XGBoost réglé a été retenu comme concurrent à l'issue de la phase de recherche du notebook 3a, qui a confronté cinq modèles d'apprentissage automatique (XGBoost brut, réglé ou non, XGBoost sur WOE, LightGBM et CatBoost ; annexe~\ref{ann:recherche}). Leurs Gini de test y sont proches : de 0,849 à 0,864 en \SB, de 0,844 à 0,856 pour \SU, de 0,826 à 0,839 en \SM{} et de 0,781 à 0,791 en \SA. En \SA, tous restent entre 0,58 et 0,62 en validation : comme pour la régression, le test de ce segment est favorable. Cette phase de recherche a été refaite sur la discrétisation actuelle. Les hyperparamètres du tableau~\ref{tab:params_xgb}, en revanche, ont été réglés sur la version précédente de la discrétisation, avant que tous ses choix ne soient ramenés sur l'apprentissage, et n'ont pas été réoptimisés depuis.
+Ce XGBoost réglé a été retenu comme concurrent à l'issue de la phase de recherche, qui a confronté cinq modèles d'apprentissage automatique (XGBoost brut, réglé ou non, XGBoost sur WOE, LightGBM et CatBoost ; annexe~\ref{ann:recherche}). Leurs Gini de test y sont proches : de 0,849 à 0,864 en \SB, de 0,844 à 0,856 pour \SU, de 0,826 à 0,839 en \SM{} et de 0,781 à 0,791 en \SA. En \SA, tous restent entre 0,58 et 0,62 en validation : comme pour la régression, le test de ce segment est favorable. Les hyperparamètres du tableau~\ref{tab:params_xgb} sont les meilleurs sur les variables actuelles : un second réglage, avec la même procédure, retrouve exactement les mêmes en \SB{} et en \SM, et ne fait pas mieux en \SA{} ni dans le modèle unique (+0,2 et +0,05 point de Gini en validation croisée à trois plis, mais $-3{,}2$ et $-0{,}3$ point sur les cinq plis de la sélection).
 
 \begin{table}[H]
 \centering
 \small
-\caption{Hyperparamètres du XGBoost concurrent (validation croisée à trois plis par client, 30 essais, sur la version précédente des variables)}
+\caption{Hyperparamètres du XGBoost concurrent (validation croisée à trois plis par client, 30 essais)}
 \label{tab:params_xgb}
 \begin{tabular}{lrrrr}
 \toprule
@@ -1063,7 +990,7 @@ Gini en validation croisée, régression logistique & 0,611 & 0,819 & 0,793 & 0,
 Gini en validation croisée, XGBoost & 0,667 & 0,861 & 0,817 & 0,832 \\
 \quad écart (points) & $+5{,}6$ & $+4{,}1$ & $+2{,}5$ & $+2{,}6$ \\
 \midrule
-Gini de test, première grille & 0,728 & 0,810 & 0,773 & 0,828 \\
+Gini de test, régression logistique & 0,728 & 0,810 & 0,773 & 0,828 \\
 Gini de test, XGBoost & 0,784 & 0,863 & 0,839 & 0,854 \\
 \quad écart (points) & $+5{,}6$ & $+5{,}3$ & $+6{,}6$ & $+2{,}6$ \\
 \bottomrule
@@ -1077,35 +1004,18 @@ Le XGBoost devance la régression logistique dans les quatre modèles : de 2,5 p
 \newpage
 \section{Régression guidée par le modèle concurrent}\label{sec:modele}
 
-La régression par ordre de liaison des sections~\ref{sec:socle} et~\ref{sec:grille_socle} sert désormais de \textbf{modèle socle}. Elle ne retient que les variables les plus liées à la cible, une à une ; cette section la reprend en suivant cette fois le classement des variables du XGBoost (section~\ref{sec:xgb}). Le XGBoost n'y décide rien : chaque variable qu'il suggère doit passer les mêmes tests que les autres (significativité, monotonie, gain de Gini en validation croisée), et il n'entre jamais dans la grille. Le résultat est le \textbf{modèle final} de chaque segment.
+La régression par ordre de liaison de la section~\ref{sec:socle} sert désormais de \textbf{modèle socle}. Elle ne retient que les variables les plus liées à la cible, une à une ; cette section la reprend en suivant cette fois le classement des variables du XGBoost (section~\ref{sec:xgb}). Le XGBoost n'y décide rien : chaque variable qu'il suggère doit passer les mêmes tests que les autres (significativité, monotonie, gain de Gini en validation croisée), et il n'entre jamais dans la grille. Le résultat est le \textbf{modèle final} de chaque segment.
 
 \subsection{Méthode}
 
-Trois variantes sont construites à partir du modèle socle, puis l'une d'elles est retenue (tableau~\ref{tab:param_guide}) :
+Trois variantes sont construites à partir du modèle socle, puis l'une d'elles est retenue. Leur numérotation reprend celle de la phase de recherche (annexe~\ref{ann:recherche}) : le modèle socle y correspond aux variantes L1 et L1b, et les variantes L2 (croisements de variables) et L5 (découpage par optbinning) ont été écartées. Les variantes et la règle de choix sont les suivantes :
 \begin{enumerate}
-    \item \textbf{Enrichissement guidé :} les variables restées hors du modèle socle sont proposées dans l'ordre de leur importance dans le modèle concurrent (XGBoost, importance par permutation mesurée sur la validation). Une variable entre si elle respecte les mêmes conditions que pour le modèle socle et fait gagner au moins 0,1 point de Gini en validation croisée. Le résultat forme la variante \textbf{L3}.
-    \item \textbf{Découpage fin :} les quatre variables les plus importantes pour le XGBoost sont redécoupées plus finement (classes d'au moins 3\,\% des dossiers au lieu de 5 à 8\,\%), toutes les autres règles de la discrétisation restant inchangées ; l'enrichissement et le regroupement sont refaits. Le résultat forme la variante \textbf{L4}.
-    \item \textbf{Stepwise guidé depuis un modèle vide :} toutes les variables sont proposées dans l'ordre de leur importance pour le XGBoost, sans passer par l'ordre de liaison. Une variable entre aux mêmes conditions de significativité et de monotonie, si elle fait gagner au moins 0,1 point de Gini en validation croisée ; le regroupement est ensuite refait. Le résultat forme la variante \textbf{L6}. Il s'agit toujours d'une régression logistique soumise aux mêmes tests : seul l'ordre de proposition des variables change, l'importance du XGBoost remplaçant l'IV.
+    \item \textbf{Enrichissement guidé :} les variables restées hors du modèle socle sont proposées dans l'ordre de leur importance dans le modèle concurrent (XGBoost, importance par permutation mesurée sur la validation\footnote{L'importance par permutation d'une variable est la perte de Gini du XGBoost quand ses valeurs sont mélangées au hasard entre les dossiers de l'échantillon de validation, ce qui rompt son lien avec la cible sans toucher aux autres variables. Elle est préférée ici aux valeurs SHAP, qui mesurent de combien une variable déplace la prédiction et non ce qu'elle apporte au classement des dossiers ; elle s'exprime en outre dans la même unité que la règle d'entrée, le Gini. Les valeurs SHAP servent à l'explicabilité du concurrent (annexe~\ref{ann:shap}).}). Une variable entre si elle respecte les mêmes conditions que pour le modèle socle et fait gagner au moins 0,1 point de Gini en validation croisée. Le résultat forme la variante \textbf{L3}.
+    \item \textbf{Découpage fin :} les quatre variables les plus importantes pour le XGBoost sont redécoupées plus finement (classes d'au moins 3\,\% des dossiers au lieu de 5 à 8\,\% ; les variables rares gardent leur seuil de 0,5\,\%), toutes les autres règles de la discrétisation restant inchangées ; l'enrichissement et le regroupement sont refaits. Le résultat forme la variante \textbf{L4}.
+    \item \textbf{Stepwise guidé depuis un modèle vide :} toutes les variables sont proposées dans l'ordre de leur importance pour le XGBoost, et non plus par IV décroissante. Une variable entre aux mêmes conditions de significativité et de monotonie, si elle fait gagner au moins 0,1 point de Gini en validation croisée ; le regroupement est ensuite refait. Le résultat forme la variante \textbf{L6}. Il s'agit toujours d'une régression logistique soumise aux mêmes tests : seul l'ordre de proposition des variables change, l'importance du XGBoost remplaçant l'IV.
     \item \textbf{Choix de la variante :} L3 est la variante par défaut. L4 ou L6 n'est retenue que si elle gagne au moins 0,2 point de Gini en validation croisée sur L3 ; si les deux franchissent ce seuil, la meilleure l'emporte.
 \end{enumerate}
 Comme pour le modèle socle, chaque Gini de validation croisée est calculé sur les mêmes cinq plis par client.
-
-\begin{table}[H]
-\centering
-\small
-\caption{Paramètres de la régression guidée}
-\label{tab:param_guide}
-\begin{tabularx}{\textwidth}{lcX}
-\toprule
-\textbf{Paramètre} & \textbf{Valeur} & \textbf{Rôle} \\
-\midrule
-Gain minimal, enrichissement guidé & 0,1 point & entrée d'une variable proposée par le XGBoost \\
-Découpage fin (L4) & 3\,\% par classe & 0,5\,\% conservé pour les variables rares \\
-Gain minimal, stepwise guidé (L6) & 0,1 point & entrée d'une variable, depuis un modèle vide \\
-Gain minimal pour retenir L4 ou L6 & 0,2 point & sur le Gini de L3 en validation croisée ; sinon, L3 est gardée \\
-\bottomrule
-\end{tabularx}
-\end{table}
 
 Cette méthode a été fixée après une phase de recherche qui a comparé, pour chaque modèle, sept variantes de régression logistique et cinq modèles d'apprentissage automatique (annexe~\ref{ann:recherche}). Les variantes L4 et L6 de la méthode en sont issues ; deux autres pistes n'ont pas été retenues :
 \begin{itemize}
@@ -1141,9 +1051,9 @@ Part de l'écart socle -- XGBoost comblée & 79\,\% & 47\,\% & 126\,\% & 11\,\% 
 \end{table}
 
 \begin{itemize}
-    \item \textbf{Le guidage est décisif en \SA{} et en \SM{} :} le modèle retenu gagne 4,4 et 3,1 points sur le modèle socle. En \SA, il comble près de 80\,\% de l'écart avec le XGBoost. En \SM, il le dépasse même en validation croisée (0,824 contre 0,817), avec moins de coefficients que le socle (10 contre 13). Ce résultat est à lire avec prudence : \SM{} ne compte que 199 défauts d'apprentissage, et les hyperparamètres du XGBoost ont été réglés sur la version précédente des variables. Sur le test, le XGBoost reste devant, sans écart significatif (section~\ref{sec:challengers}).
+    \item \textbf{Le guidage est décisif en \SA{} et en \SM{} :} le modèle retenu gagne 4,4 et 3,1 points sur le modèle socle. En \SA, il comble près de 80\,\% de l'écart avec le XGBoost. En \SM, il le dépasse même en validation croisée (0,824 contre 0,817), avec moins de coefficients que le socle (10 contre 13). Ce résultat est à lire avec prudence : \SM{} ne compte que 199 défauts d'apprentissage. Sur le test, le XGBoost reste devant, sans écart significatif (section~\ref{sec:challengers}).
     \item \textbf{En \SB, il comble près de la moitié de l'écart} (+1,9 point) : l'enrichissement guidé ajoute l'épargne, un second compteur de jours débiteurs, le ratio d'écritures et les arriérés anciens.
-    \item \textbf{Dans le modèle unique, il n'apporte presque rien :} l'enrichissement guidé n'ajoute aucune variable, si bien que L3 est le modèle socle, et L6 ne gagne que 0,3 point. Sur le test, la première grille (0,828) et la grille finale (0,827) se valent.
+    \item \textbf{Dans le modèle unique, il n'apporte presque rien :} l'enrichissement guidé n'ajoute aucune variable, si bien que L3 est le modèle socle, et L6 ne gagne que 0,3 point. Sur le test, le modèle socle (0,828) et le modèle final (0,827) se valent.
 \end{itemize}
 
 \subsection{Modèles retenus}
@@ -1183,7 +1093,7 @@ KS de test & 0,645 & 0,685 & 0,729 & 0,692 \\
 \end{tabular}
 \end{table}
 
-Les quatre modèles finaux partagent un noyau commun de risk drivers (tableau~\ref{tab:risk_drivers}). Le nombre de jours débiteurs (\texttt{CRTAD\_AG\_NBJDE\_BB}) figure dans les quatre grilles, en \SM{} sous la version propre au foyer. Les arriérés, la cause du retour au sain et l'interdit bancaire reviennent dans trois modèles sur quatre ; l'ancienneté du retour au sain, la tendance des arriérés, l'encours, l'épargne, le hors-bilan, le ratio d'écritures et l'utilisation du découvert dans deux. Chaque segment garde aussi des variables qui lui sont propres : le solde moyen du compte courant en \SA ; le solde créditeur, le bilan, les mouvements d'affaires et les arriérés anciens en \SB ; l'indicateur \texttt{CRTAD\_IND\_0038\_min} et les évolutions du solde et du nombre d'écritures du foyer en \SM. La segmentation produit donc bien des grilles différentes, sur un fond commun.
+Les quatre modèles finaux partagent des risk drivers communs (tableau~\ref{tab:risk_drivers}). Le nombre de jours débiteurs (\texttt{CRTAD\_AG\_NBJDE\_BB}) figure dans les quatre grilles, en \SM{} sous la version propre au foyer. Les arriérés, la cause du retour au sain et l'interdit bancaire reviennent dans trois modèles sur quatre ; l'ancienneté du retour au sain, la tendance des arriérés, l'encours, l'épargne, le hors-bilan, le ratio d'écritures et l'utilisation du découvert dans deux. Chaque segment garde aussi des variables qui lui sont propres : le solde moyen du compte courant en \SA ; le solde créditeur, le bilan, les mouvements d'affaires et les arriérés anciens en \SB ; l'indicateur \texttt{CRTAD\_IND\_0038\_min} et les évolutions du solde et du nombre d'écritures du foyer en \SM. La segmentation produit donc bien des grilles différentes, sur un fond commun.
 
 \begin{table}[H]
 \centering
@@ -1225,7 +1135,7 @@ Les quatre modèles finaux partagent un noyau commun de risk drivers (tableau~\r
 
 \subsection{Validation statistique}
 
-Les quatre modèles passent tous les contrôles du cours (tableau~\ref{tab:diagnostics} ; détail par modalité en annexe~\ref{ann:modeles}) :
+Les quatre modèles passent tous les contrôles (tableau~\ref{tab:diagnostics} ; détail par modalité en annexe~\ref{ann:modeles}) :
 \begin{itemize}
     \item \textbf{Test global :} le test du rapport de vraisemblance entre le modèle complet et le modèle réduit à la constante donne une statistique de 543 en \SA{} à 5\,111 dans le modèle unique, pour 10 à 23 degrés de liberté : chaque modèle est globalement très significatif ($p < 10^{-100}$). Le pseudo-$R^2$ de McFadden va de 0,14 en \SA{} à 0,32 en \SB.
     \item \textbf{Volumétrie :} les modèles disposent de 32 à 73 défauts d'apprentissage par coefficient en \SA, en \SB{} et dans le modèle unique. \SM{} en a 20 : c'est le haut de la fourchette de 10 à 20 de Peduzzi, mais ses 199 défauts sont juste sous l'heuristique de 200.
@@ -1294,25 +1204,58 @@ La courbe de parcimonie ajoute les variables du modèle une à une, dans l'ordre
 
 \subsection{Segment \SA}
 
-Le stepwise par ordre de liaison (L3) aboutit à huit variables, pour un Gini de validation croisée de 0,622. Le stepwise guidé depuis un modèle vide (L6) atteint 0,655 avec sept variables : il est retenu. Il prend les variables dans l'ordre du XGBoost : solde moyen du compte courant, défaut passé sur trois ans (\texttt{Dfo\_max\_Mm4\_Mm36}), évolution du solde sur un an, interdit bancaire, encours, tendance des arriérés, ancienneté et cause du retour au sain, jours débiteurs. Le regroupement final fait sortir deux d'entre elles : les trois classes de l'évolution du solde sur un an fusionnent successivement ($p$ de 0,06 à 0,77), puis les deux classes du défaut passé ($p = 0{,}11$). La liste complète des regroupements figure en annexe (tableau~\ref{tab:ann_regroupements}). Le modèle compte 7 variables et 10 coefficients ; aucune variable n'a plus de trois classes. L'ancienneté du retour au sain est la variable la plus significative (statistique LR de 68, odds ratio de 2,8), suivie de la cause du retour au sain, qui a l'odds ratio le plus élevé (3,9). Par rapport à L3, le modèle remplace le solde minimum, le rapport du solde moyen à l'épargne, un compteur de jours débiteurs et les deux variables d'évolution du solde par le solde moyen, l'encours, la tendance des arriérés et la cause du retour au sain.
+\begin{itemize}
+    \item \textbf{Variante retenue : L6}, avec un Gini de validation croisée de 0,655 contre 0,622 pour L3. Le modèle compte 7 variables et 10 coefficients ; aucune variable n'a plus de trois classes.
+    \item \textbf{Variables :} solde moyen du compte courant, interdit bancaire, encours, tendance des arriérés, ancienneté et cause du retour au sain, jours débiteurs (\texttt{CRTAD\_AG\_NBJDE\_BB}). Le regroupement final fait sortir l'évolution du solde sur un an et le défaut passé sur trois ans, dont toutes les classes fusionnent (annexe, tableau~\ref{tab:ann_regroupements}).
+    \item \textbf{Variables les plus fortes :} l'ancienneté du retour au sain (statistique LR de 68, odds ratio de 2,8) et la cause du retour au sain, qui a l'odds ratio le plus élevé (3,9).
+    \item \textbf{Par rapport à L3 :} les variables de solde (solde minimum, évolutions du solde, rapport du solde moyen à l'épargne) et un compteur de jours débiteurs cèdent la place au solde moyen, à l'encours, à la tendance des arriérés et à la cause du retour au sain.
+\end{itemize}
 
 \subsection{Segment \SB}
 
-Le socle compte huit variables : solde créditeur, arriérés, utilisation du découvert, bilan, mouvements d'affaires (\texttt{CRTAD\_AG\_MVTAFF\_IND\_0010}), ancienneté du retour au sain, jours débiteurs (\texttt{CRTAD\_AG\_NBJDE\_BC}) et interdit bancaire. Le regroupement fusionne les arriérés faibles avec l'absence d'arriéré ($p = 0{,}32$) et la première classe d'utilisation du découvert avec la référence ($p = 0{,}51$). L'enrichissement guidé ajoute quatre variables : l'épargne (\texttt{CRTAE\_AG\_SLDEPA}), un second compteur de jours débiteurs (\texttt{CRTAD\_AG\_NBJDE\_BB}), le ratio d'écritures et les arriérés anciens (13 à 48 mois). Le nouveau regroupement fait alors sortir \texttt{CRTAD\_AG\_NBJDE\_BC}, dont toutes les classes deviennent non significatives en présence de l'autre compteur, et ramène l'utilisation du découvert à deux classes coupées à 19. Le découpage fin fait perdre 3,5 points de Gini en validation croisée, le stepwise guidé depuis un modèle vide 0,4 point : la variante L3 est retenue, avec 11 variables et 23 coefficients. Les arriérés dominent (statistique LR de 506, odds ratio de 5,8) ; viennent ensuite, loin derrière, le bilan, l'utilisation du découvert, les arriérés anciens, l'épargne, l'ancienneté du retour au sain et l'interdit bancaire (statistiques LR de 71 à 80).
+\begin{itemize}
+    \item \textbf{Variante retenue : L3}, avec un Gini de validation croisée de 0,839. Le découpage fin (L4) perd 3,5 points et le stepwise guidé depuis un modèle vide (L6) 0,4 point. Le modèle compte 11 variables et 23 coefficients.
+    \item \textbf{Variables :} les huit variables du modèle socle (solde créditeur, arriérés, utilisation du découvert, bilan, mouvements d'affaires, ancienneté du retour au sain, jours débiteurs \texttt{CRTAD\_AG\_NBJDE\_BC}, interdit bancaire), auxquelles l'enrichissement guidé ajoute l'épargne, un second compteur de jours débiteurs (\texttt{CRTAD\_AG\_NBJDE\_BB}), le ratio d'écritures et les arriérés anciens (13 à 48 mois).
+    \item \textbf{Variables les plus fortes :} les arriérés dominent (statistique LR de 506, odds ratio de 5,8) ; viennent ensuite, loin derrière, le bilan, l'utilisation du découvert, les arriérés anciens, l'épargne, l'ancienneté du retour au sain et l'interdit bancaire (statistiques LR de 71 à 80).
+    \item \textbf{Particularité :} le second compteur de jours débiteurs remplace le premier. En sa présence, toutes les classes de \texttt{CRTAD\_AG\_NBJDE\_BC} deviennent non significatives et la variable sort au regroupement final ; l'utilisation du découvert est ramenée à deux classes, coupées à 19 (annexe, tableau~\ref{tab:ann_regroupements}).
+\end{itemize}
 
 \subsection{Segment \SM}
 
-Le stepwise par ordre de liaison (L3) aboutit à neuf variables, pour un Gini de validation croisée de 0,796. Le stepwise guidé depuis un modèle vide (L6) atteint 0,824 avec huit variables : il est retenu. Ce sont les huit premières variables du classement du XGBoost : l'indicateur \texttt{CRTAD\_IND\_0038\_min}, les jours débiteurs maximaux du foyer, les arriérés, la cause du retour au sain, le hors-bilan, l'encours maximal du foyer, l'évolution du nombre d'écritures du foyer sur un an et celle de son solde sur un trimestre. Le regroupement final ne fusionne que les deux classes hautes du hors-bilan ($p = 0{,}54$). Le modèle compte 10 coefficients : avec 199 défauts d'apprentissage, aucune variable n'a plus de trois classes, et six n'en ont que deux. Cinq variables sont des versions propres au foyer (\texttt{\_min} ou \texttt{\_max}), ce qui confirme l'intérêt d'un modèle dédié aux multi-détenus. Les jours débiteurs du foyer sont la variable la plus significative (statistique LR de 85) et ont l'odds ratio le plus élevé (8,9 pour la classe la plus risquée) ; viennent ensuite la cause du retour au sain (odds ratio de 4,8) et l'encours maximal du foyer. Par rapport à L3, le modèle abandonne le solde minimum, la tendance des arriérés, l'ancienneté du retour au sain et l'évolution du solde sur un an, au profit de la cause du retour au sain, du hors-bilan et de l'évolution du solde sur un trimestre. L'évolution du nombre d'écritures a le PSI mensuel le plus élevé de toutes les grilles (0,037), toujours loin du seuil de 0,10.
+\begin{itemize}
+    \item \textbf{Variante retenue : L6}, avec un Gini de validation croisée de 0,824 contre 0,796 pour L3. Le modèle compte 8 variables et 10 coefficients : avec 199 défauts d'apprentissage, aucune variable n'a plus de trois classes, et six n'en ont que deux.
+    \item \textbf{Variables :} les huit premières variables du classement du XGBoost : l'indicateur \texttt{CRTAD\_IND\_0038\_min}, les jours débiteurs maximaux du foyer, les arriérés, la cause du retour au sain, le hors-bilan, l'encours maximal du foyer, l'évolution du nombre d'écritures du foyer sur un an et celle de son solde sur un trimestre. Le regroupement final ne fusionne que les deux classes hautes du hors-bilan.
+    \item \textbf{Variables les plus fortes :} les jours débiteurs du foyer (statistique LR de 85, odds ratio de 8,9 pour la classe la plus risquée), puis la cause du retour au sain (odds ratio de 4,8) et l'encours maximal du foyer.
+    \item \textbf{Particularité :} cinq variables sont des versions propres au foyer (\texttt{\_min} ou \texttt{\_max}), ce qui confirme l'intérêt d'un modèle dédié aux multi-détenus. Par rapport à L3, le modèle abandonne le solde minimum, la tendance des arriérés, l'ancienneté du retour au sain et l'évolution du solde sur un an, au profit de la cause du retour au sain, du hors-bilan et de l'évolution du solde sur un trimestre.
+\end{itemize}
 
 \subsection{Modèle unique \SU{} (référence)}
 
-Le stepwise par ordre de liaison (L3) aboutit à neuf variables, pour un Gini de validation croisée de 0,806. Le stepwise guidé depuis un modèle vide (L6) atteint 0,809 avec douze variables. Le gain, 0,3 point, est faible mais franchit le seuil de 0,2 fixé à l'avance : L6 est retenu, avec 12 variables et 22 coefficients. Le regroupement final fusionne les deux classes hautes de l'épargne ($p = 0{,}93$) et du solde minimum ($p = 0{,}07$), les arriérés faibles avec l'absence d'arriéré ($p = 0{,}76$) et la première classe d'utilisation du découvert avec la référence ($p = 0{,}08$). Les arriérés dominent (statistique LR de 556, odds ratio de 6,2 pour la classe la plus risquée), loin devant le ratio d'écritures, l'épargne et l'utilisation du découvert (LR de 104 à 122). Le défaut passé sur trois ans, qui sortait du modèle L3, entre ici avec un odds ratio de 1,9. La variable de segmentation, pourtant candidate, n'entre pas : une fois connus les arriérés, les jours débiteurs, l'épargne et le solde minimum, savoir à quel segment appartient le client n'apporte plus d'information. Le modèle unique retient aussi des variables absentes des grilles par segment : le solde minimum, \texttt{nb\_CB\_diff} et le défaut passé sur trois ans. La comparaison de ses performances avec celles des modèles par segment est faite en section~\ref{sec:modele_unique}.
+\begin{itemize}
+    \item \textbf{Variante retenue : L6}, avec un Gini de validation croisée de 0,809 contre 0,806 pour L3. Le gain, 0,3 point, est faible mais franchit le seuil de 0,2 point fixé à l'avance. Le modèle compte 12 variables et 22 coefficients.
+    \item \textbf{Variables :} arriérés, jours débiteurs, épargne, solde minimum, hors-bilan, interdit bancaire, cause du retour au sain, ratio d'écritures, utilisation du découvert, tendance des arriérés, défaut passé sur trois ans et \texttt{nb\_CB\_diff}. Le regroupement final fusionne des classes de l'épargne, du solde minimum, des arriérés et de l'utilisation du découvert (annexe, tableau~\ref{tab:ann_regroupements}).
+    \item \textbf{Variables les plus fortes :} les arriérés dominent (statistique LR de 556, odds ratio de 6,2 pour la classe la plus risquée), loin devant le ratio d'écritures, l'épargne et l'utilisation du découvert (statistiques LR de 104 à 122).
+    \item \textbf{Particularité :} la variable de segmentation, pourtant candidate, n'entre pas : une fois connus les arriérés, les jours débiteurs, l'épargne et le solde minimum, le segment du client n'apporte plus d'information. Le modèle retient aussi des variables absentes des grilles par segment : le solde minimum, \texttt{nb\_CB\_diff} et le défaut passé sur trois ans. La comparaison avec les modèles par segment est faite en section~\ref{sec:modele_unique}.
+\end{itemize}
 
 % =================================================================
 \newpage
-\section{Grille finale}\label{sec:grille}
+\section{Grille de score}\label{sec:grille}
 
-La grille finale applique au modèle final de chaque segment (section~\ref{sec:modele}) la méthode PDO de la section~\ref{sec:grille_socle}, avec les mêmes paramètres. C'est la seule grille utilisée dans la suite du rapport : mise en classe, échelle maître, application à l'OOT et calibrage.
+Le modèle final de chaque segment (section~\ref{sec:modele}) donne, pour chaque dossier, une probabilité de défaut. Pour l'usage opérationnel, elle est traduite en une \textbf{grille de score} : chaque classe de chaque variable reçoit un nombre entier de points, et le score d'un client est la somme des points de ses classes. Un chargé de clientèle peut ainsi recalculer le score à la main et voir d'où vient une note basse. Les quatre modèles suivent la même convention (tableau~\ref{tab:conventions}) : \textbf{méthode PDO}, avec un score de 600 pour une cote de 50 contre 1 et 20 points pour doubler la cote ; un score élevé signale un risque faible. Cette grille est la seule utilisée dans la suite du rapport : mise en classe, échelle maître, application à l'OOT et calibrage.
+
+\subsection{Méthode PDO}
+
+La régression logistique modélise le logarithme de la cote, $\ln\big(P(\text{sain}) / P(\text{défaut})\big) = -(\beta_0 + \sum_j \beta_j)$, comme une somme de coefficients. La méthode PDO (\textit{Points to Double the Odds}) en fait une échelle de points par une transformation affine :
+\begin{gather*}
+\text{Score} = \text{Offset} + \text{Factor} \times \ln(\text{cote}), \\
+\text{Factor} = \frac{\text{PDO}}{\ln 2} = 28{,}85, \qquad \text{Offset} = 600 - \text{Factor} \times \ln 50 = 487{,}1.
+\end{gather*}
+Chaque classe reçoit $-\text{Factor} \times \beta$ points, auxquels s'ajoute une part égale de $\text{Offset} - \text{Factor} \times \beta_0$, répartie entre les $k$ variables du modèle :
+\[
+\text{Points}_{\text{classe}} = -\text{Factor} \times \beta_{\text{classe}} + \frac{\text{Offset} - \text{Factor} \times \beta_0}{k}.
+\]
+La classe de référence ($\beta = 0$) reçoit donc le même nombre de points dans toutes les variables d'un modèle, et chaque classe plus risquée en perd d'autant plus que son coefficient est élevé. Les points sont arrondis à l'entier. Le score se relit directement en probabilité du modèle : un score de 600 correspond à une cote de 50, soit une PD de 1,96\,\%, et chaque tranche de 20 points divise la cote par deux quand on descend (580 : 3,8\,\% ; 620 : 0,99\,\%). Cette PD est celle du modèle sur l'échantillon de développement : elle ordonne les dossiers mais n'est pas calibrée (section~\ref{sec:intro}).
 
 \subsection{Grilles obtenues}
 
@@ -1346,7 +1289,7 @@ Premier décile de score (test) : taux de défaut & 3,4\,\% & 8,9\,\% & 3,8\,\% 
 
 Plusieurs constats ressortent :
 \begin{itemize}
-    \item \textbf{Par rapport à la première grille, le Gini de test progresse là où le guidage a joué :} +2,5 points en \SA{} (de 0,728 à 0,753), +1,4 point en \SB{} et +5,2 points en \SM{} (de 0,773 à 0,825), contre $-0{,}1$ point dans le modèle unique. En \SM, le premier décile de score réunit désormais 79\,\% des défauts du test, contre 64\,\% avec la première grille.
+    \item \textbf{Par rapport au modèle socle (section~\ref{sec:socle}), le Gini de test progresse là où le guidage a joué :} +2,6 points en \SA{} (de 0,727 à 0,753), +1,5 point en \SB{} et +5,2 points en \SM{} (de 0,773 à 0,825), contre $-0{,}1$ point dans le modèle unique.
     \item \textbf{L'arrondi ne coûte presque rien :} le Gini de la grille en points entiers ne s'écarte de celui de la probabilité que de 0,04 point au plus. Les ex-aequo créés par l'arrondi ne touchent que des dossiers de risque quasi identique.
     \item \textbf{Les scores couvrent de 190 à 310 points}, selon le nombre et le découpage des variables : de 508 à 700 en \SA, dont les variables n'ont que deux ou trois classes, jusqu'à 428 à 737 en \SB, qui compte 11 variables et 23 coefficients. Le meilleur profil a une PD du modèle de quelques centièmes de pour cent ; le pire va de 33\,\% en \SA{} à près de 90\,\% en \SB{} et dans le modèle unique.
     \item \textbf{Le risque se concentre en bas de l'échelle :} le premier décile de score (figure~\ref{fig:grille_deciles}) réunit de 60\,\% (\SA) à 79\,\% (\SM) des défauts du test, avec un taux de défaut de 3,4\,\% à 8,9\,\%. Au-delà du troisième décile, les défauts sont trop rares pour que l'ordre se lise décile par décile ; c'est le rôle des classes homogènes de risque de regrouper ces dossiers (section~\ref{sec:chr}).
@@ -1413,7 +1356,7 @@ La grille \SA{} se lit ainsi : un client qui se trouve dans la classe de référ
 
 \subsection{Comparaison avec la grille normalisée}
 
-Le cours propose une alternative à la méthode PDO : la \textbf{grille par normalisation des coefficients}. Dans chaque variable, la classe la plus risquée reçoit 0 point et la référence un maximum proportionnel à l'écart de coefficients de la variable ; les maxima sont mis à l'échelle pour que le meilleur profil totalise 1\,000 points. Les deux grilles sont construites à partir des mêmes coefficients (dernière colonne des tableaux de grille) :
+Il existe une alternative à la méthode PDO : la \textbf{grille par normalisation des coefficients}. Dans chaque variable, la classe la plus risquée reçoit 0 point et la référence un maximum proportionnel à l'écart de coefficients de la variable ; les maxima sont mis à l'échelle pour que le meilleur profil totalise 1\,000 points. Les deux grilles sont construites à partir des mêmes coefficients (dernière colonne des tableaux de grille) :
 \begin{itemize}
     \item \textbf{Même ordonnancement :} les deux grilles sont des transformations affines du même score linéaire, si bien que seuls les arrondis les distinguent. Leurs Gini de test sont égaux à 0,04 point près (tableau~\ref{tab:grilles}).
     \item \textbf{Lecture du niveau de risque :} la grille PDO a une unité fixe, commune aux quatre modèles : 20 points de moins doublent la cote, et un score se convertit en probabilité. La grille normalisée n'a pas cette propriété : 100 points ne représentent pas le même écart de risque d'un modèle à l'autre.
@@ -1428,9 +1371,13 @@ Nous retenons la \textbf{grille PDO} : son unité fixe permet de comparer les sc
 \label{fig:grille_poids}
 \end{figure}
 
-La figure~\ref{fig:grille_poids} confirme le noyau commun de risk drivers décrit en section~\ref{sec:modele} : en \SB{} et dans le modèle unique, les arriérés sont la variable la plus lourde et l'interdit bancaire la deuxième ; la cause du retour au sain pèse de 7 à 20\,\% des points dans les trois grilles où elle entre. Les poids sont plus concentrés en \SM, où les jours débiteurs du foyer et la cause du retour au sain réunissent 44\,\% des points, que dans le modèle unique, où ils s'étalent entre 5 et 17\,\%.
+La figure~\ref{fig:grille_poids} confirme les risk drivers communs aux modèles (section~\ref{sec:modele}) :
+\begin{itemize}
+    \item \textbf{Les arriérés en tête :} en \SB{} et dans le modèle unique, ils sont la variable la plus lourde, devant l'interdit bancaire.
+    \item \textbf{Des poids plus concentrés en \SM :} les jours débiteurs du foyer et la cause du retour au sain y réunissent 44\,\% des points, quand ceux du modèle unique s'étalent entre 5 et 17\,\%.
+\end{itemize}
 
-\textbf{Contribution des variables à la dispersion du score.} Le poids maximal ne dit pas à lui seul combien une variable distingue les dossiers : une variable lourde dont la classe risquée est rare ne déplace le score que de peu de dossiers. Le cours propose de mesurer cette contribution par l'écart-type des points normalisés de la variable sur la population, rapporté à la somme de ces écarts-types (indicateur $q_j$). La cause du retour au sain, la plus lourde des variables de \SA{} (20\,\% des points), n'y contribue que pour 11\,\%, et l'interdit bancaire (14\,\% des points) pour 4\,\% : leur classe risquée concerne peu de clients. À l'inverse, l'encours et le solde moyen portent 24 et 22\,\% de la dispersion du score \SA. Le même écart se retrouve pour les arriérés, la plus lourde des variables de \SB{} et du modèle unique, qui ne contribuent qu'à 8 à 10\,\% de la dispersion. Le détail par variable est donné en annexe~\ref{ann:grilles}.
+\textbf{Poids et dispersion du score.} Une variable lourde ne distingue pas forcément beaucoup de dossiers : si sa classe risquée est rare, elle ne déplace le score que de quelques clients. On mesure donc aussi la part de chaque variable dans la dispersion du score (écart-type de ses points, rapporté à la somme des écarts-types). En \SA, la cause du retour au sain pèse 20\,\% des points mais seulement 11\,\% de la dispersion, et l'interdit bancaire 14\,\% contre 4\,\% ; ce sont l'encours et le solde moyen qui font varier le score (24 et 22\,\%). De même, les arriérés, les plus lourds en \SB{} et dans le modèle unique, ne portent que 8 à 10\,\% de la dispersion. Détail en annexe~\ref{ann:grilles}.
 
 % =================================================================
 \newpage
@@ -1564,7 +1511,7 @@ Le score PDO ordonne finement les dossiers, mais l'usage opérationnel et régle
 \begin{itemize}
     \item \textbf{Volume :} chaque CHR contient au moins 5\,\% des dossiers d'apprentissage et un nombre minimal de défauts (15 en \SA, 20 en \SB{} et pour \SU, 10 en \SM).
     \item \textbf{Écart de risque :} sur les quatre mois réunis, le taux de défaut d'une CHR dépasse d'au moins 30\,\% celui de la CHR voisine moins risquée ($R_k = \tau_k / \tau_{k-1} - 1 \geq 0{,}30$) ; mois par mois, l'ordre des classes ne doit jamais s'inverser.
-    \item \textbf{Écart significatif :} la borne basse de l'intervalle de confiance à 95\,\% de $R_k$ dépasse elle aussi 30\,\%. L'intervalle est calculé par la méthode delta, ou par bootstrap quand une des deux classes compte moins de 30 défauts. Ce contrôle, demandé par le cours, écarte les écarts qui ne passent le seuil que par le bruit d'échantillonnage.
+    \item \textbf{Écart significatif :} la borne basse de l'intervalle de confiance à 95\,\% de $R_k$ dépasse elle aussi 30\,\%. L'intervalle est calculé par la méthode delta, ou par bootstrap quand une des deux classes compte moins de 30 défauts. Ce contrôle écarte les écarts qui ne passent le seuil que par le bruit d'échantillonnage.
     \item \textbf{Stabilité en volume :} la répartition des dossiers entre CHR varie peu d'un mois à l'autre (PSI mensuel inférieur à 0,10).
 \end{itemize}
 Comme pour la discrétisation, l'ordre mensuel est contrôlé sur des taux lissés $(d + 0{,}5)/(n + 1)$, où $d$ est le nombre de défauts et $n$ l'effectif de la classe dans le mois : une classe sans défaut un mois donné ne bloque pas la règle à elle seule.
@@ -1670,7 +1617,7 @@ Plusieurs constats ressortent du tableau~\ref{tab:chr_synthese} :
 \note{Part : part des dossiers d'apprentissage du modèle. Grade : grade de l'échelle maître, attribué d'après le taux d'apprentissage.}
 \end{table}
 
-\begin{figure}[H]
+\begin{figure}[!tbp]
 \centering
 \includegraphics[width=0.9\textwidth]{chr_repartition.png}
 \caption{Répartition de la population (à gauche) et taux de défaut observés et prédits (à droite) par CHR, sur l'apprentissage et le test ; de haut en bas \SA, \SB, \SM{} et \SU}
@@ -1679,22 +1626,22 @@ Plusieurs constats ressortent du tableau~\ref{tab:chr_synthese} :
 
 En apprentissage, le taux de défaut est multiplié par 1,8 à 6,1 d'une CHR à la suivante (tableau~\ref{tab:chr}, figure~\ref{fig:chr_repartition}), et les taux du test sont en général proches de ceux de l'apprentissage. Les écarts les plus nets touchent les deux petits segments : en \SA, le test est plus favorable dans la CHR 1 (0,04\,\% contre 0,09\,\%) et plus défavorable dans la CHR 4 (3,43\,\% contre 2,89\,\%) ; en \SM, il est plus défavorable dans la CHR 3 (1,49\,\% contre 1,08\,\%) et plus favorable dans la CHR 4 (4,95\,\% contre 5,81\,\%). La dernière CHR concentre le risque : 5\,\% des dossiers en \SB, en \SM{} et pour \SU, 11\,\% en \SA, avec un taux de défaut de 2,9\,\% en \SA{} à 14,3\,\% en \SB. Le détail par CHR (intervalles de confiance, PD prédite moyenne) figure en annexe~\ref{ann:chr}.
 
-\subsection{Stabilité dans le temps}
+\subsection{Stabilité dans le temps}\label{sec:chr_stabilite}
 
 Sur l'apprentissage, le PSI mensuel ne dépasse pas 0,001 : la répartition des dossiers ne bouge pas. L'ordre des classes y est conservé chaque mois, sur les taux lissés de la règle comme sur les taux observés.
 
 Sur le test, \SA{} et \SB{} gardent l'ordre chaque mois. Deux croisements apparaissent ailleurs (figure~\ref{fig:chr_stabilite}) : en \SM, la CHR 2 n'a aucun défaut en janvier et passe sous la CHR 1 (0,09\,\%) ; pour \SU, la CHR 3 passe sous la CHR 2 en avril (0,30\,\% contre 0,50\,\%), après une quasi-égalité en mars. Ces classes ne comptent sur le test que 4 à 46 défauts en quatre mois, soit de un à douze par mois en moyenne : leur taux mensuel est trop imprécis pour être interprété seul. L'OOT permet de vérifier si l'ordre tient sur une autre période.
 
-\begin{figure}[H]
+\begin{figure}[!tbp]
 \centering
 \includegraphics[width=\textwidth]{chr_stabilite.png}
-\caption{Taux de défaut mensuel de chaque CHR sur l'apprentissage (à gauche) et sur le test (à droite), échelle logarithmique ; un taux nul est placé en bas de l'axe}
+\caption{Taux de défaut mensuel de chaque CHR sur l'apprentissage (à gauche) et sur le test (à droite), échelle logarithmique ; un taux nul est placé en bas de l'axe. Les croisements visibles sur le test portent sur des classes de 1 à 12 défauts par mois (section~\ref{sec:chr_stabilite})}
 \label{fig:chr_stabilite}
 \end{figure}
 
 \subsection{Hétérogénéité entre CHR et homogénéité à l'intérieur}
 
-Le cours demande trois contrôles complémentaires (annexe~\ref{ann:chr}) :
+Trois contrôles complètent la construction (annexe~\ref{ann:chr}) :
 \begin{itemize}
     \item \textbf{Hétérogénéité entre CHR voisines :} pour chaque paire, nous calculons l'écart $R_k$ et son intervalle de confiance à 95\,\%. Sur l'apprentissage, la règle de construction garantit que la borne basse dépasse 30\,\% pour toutes les paires des quatre modèles. Sur le test, qui n'a pas servi à la construction, c'est encore le cas pour toutes les paires de \SA{} ; une paire y échappe en \SB{} (CHR 4 et 5), en \SM{} (CHR 1 et 2, avec 4 défauts de test dans la CHR 2) et pour \SU{} (CHR 2 et 3). Pour cette dernière, l'écart ponctuel lui-même tombe à 28\,\% sur le test et le test d'égalité des taux ne sépare pas les deux classes ($p = 0{,}17$) ; il sépare toutes les autres paires voisines au seuil de 5\,\%.
     \item \textbf{Homogénéité à l'intérieur des CHR (apprentissage) :} dans chaque CHR, le taux de défaut ne doit pas varier selon un critère absent du modèle. Nous en utilisons trois : le mois d'observation, l'\textbf{ancienneté de la relation} (en \SM, celle du titulaire le plus ancien du foyer, l'ancienneté individuelle n'étant pas renseignée) et l'\textbf{âge}, qui ne figurent dans aucune des quatre grilles (l'âge est exclu a priori, section~\ref{sec:desc}). Le test du $\chi^2$ relève 9 hétérogénéités significatives au seuil de 5\,\% sur 60 tests, soit plus que les 3 attendues par le seul hasard. Le test de Welch, qui compare chaque sous-groupe au reste de sa CHR, en relève 24 sur 180 comparaisons, toutes d'effet négligeable : leur $h$ de Cohen reste sous 0,2, le seuil d'un effet « petit ». Au $\chi^2$, l'écart le plus net touche la CHR la plus risquée de \SU{} selon l'ancienneté : de 4,1 à 11,3\,\% ($h = 0{,}28$, effet petit) ; en \SB, la même classe va de 9,0 à 15,4\,\% ($h = 0{,}20$). Avec des dizaines de milliers de dossiers, des écarts minimes deviennent significatifs ; la taille d'effet montre que les CHR restent homogènes en pratique, avec une réserve pour la classe la plus risquée.
@@ -1705,13 +1652,6 @@ Le cours demande trois contrôles complémentaires (annexe~\ref{ann:chr}) :
 
 L'échelle maître compte \textbf{11 grades} dont les bornes de taux de défaut doublent d'un grade au suivant : G1 jusqu'à 0,05\,\%, G2 de 0,05 à 0,1\,\%, et ainsi de suite jusqu'à G10 (12,8 à 25,6\,\%) et G11 au-delà. Chaque CHR est rattachée au grade qui contient son \textbf{taux de défaut observé en apprentissage}. Ce taux n'est pas une PD calibrée : avec une seule année de défauts, aucune moyenne de long terme ni marge de prudence n'est estimable (section~\ref{sec:intro}). L'échelle ordonne donc le risque de façon commune aux segments sans en fixer le niveau réglementaire.
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{echelle_maitre.png}
-\caption{Placement des CHR des quatre modèles sur l'échelle maître (taux de défaut d'apprentissage)}
-\label{fig:echelle_maitre}
-\end{figure}
-
 La figure~\ref{fig:echelle_maitre} et le tableau~\ref{tab:chr} montrent le résultat :
 \begin{itemize}
     \item \textbf{Les 14 CHR des trois segments occupent 7 grades} (G1, G2, G4, G6, G7, G8 et G10). Dans chaque modèle, y compris le modèle unique, les grades croissent strictement avec les CHR et chaque CHR a son propre grade : l'échelle maître ne coûte rien en Gini à l'intérieur d'un modèle.
@@ -1719,6 +1659,13 @@ La figure~\ref{fig:echelle_maitre} et le tableau~\ref{tab:chr} montrent le résu
     \item \textbf{Cinq grades sont partagés :} G4 et G6 réunissent les trois segments, G2 et G7 \SA{} et \SB, G8 \SB{} et \SM. Le contrôle que les segments y ont bien le même risque est fait sur l'OOT, avec les performances.
     \item \textbf{Sur le portefeuille du test,} le Gini passe de 0,814 pour le score à 0,798 pour les CHR et 0,795 pour l'échelle maître. La mise en classe coûte 1,6 point ; l'échelle maître, 0,25 point, en réunissant dans un même grade des CHR de segments différents.
 \end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{echelle_maitre.png}
+\caption{Placement des CHR des quatre modèles sur l'échelle maître (taux de défaut d'apprentissage)}
+\label{fig:echelle_maitre}
+\end{figure}
 
 % =================================================================
 \newpage
@@ -1769,7 +1716,7 @@ L'échelle maître garde sa structure trois ans et demi plus tard (figure~\ref{f
 \label{fig:csi_oot}
 \end{figure}
 
-Sur 26 variables, 23 ont un CSI inférieur à 0,035 (figure~\ref{fig:csi_oot}) ; le détail des taux de défaut par classe figure en annexe~\ref{ann:figures}. Deux variables dérivent :
+Le \textbf{CSI} (\textit{Characteristic Stability Index}) applique à chaque variable la formule du PSI (section~\ref{sec:discretisation}) : il compare la répartition des dossiers entre ses classes sur le développement et sur l'OOT, $\sum_c (p_c^{\text{OOT}} - p_c^{\text{dév}}) \ln(p_c^{\text{OOT}} / p_c^{\text{dév}})$, avec les mêmes seuils (stable sous 0,10, dérive au-delà de 0,25). Sur 26 variables, 23 ont un CSI inférieur à 0,035 (figure~\ref{fig:csi_oot}) ; le détail des taux de défaut par classe figure en annexe~\ref{ann:figures}. Deux variables dérivent :
 \begin{itemize}
     \item \textbf{\texttt{CODITDBDF\_PAR} (\SA{} : 0,28 ; \SB{} : 0,12) :} cette variable n'a aucun manquant en développement, mais 10,8\,\% de manquants en \SA{} et 5,4\,\% en \SB{} sur l'OOT. Comme aucune classe « manquant » n'a pu être estimée, la chaîne de notation rattache par prudence tout manquant futur à la \textbf{classe la plus risquée} de la variable, celle des interdits bancaires. Cette classe passe ainsi de 0,9 à 11,3\,\% des dossiers de \SA, et son taux de défaut tombe de 5,5 à 1,5\,\%. La règle est prudente mais trop sévère : ces dossiers sont des clients plus récents (ancienneté médiane de 94 mois contre 194 en \SA), plus risqués que les autres (1,4\,\% de défaut contre 0,55\,\%), mais trois fois moins que les vrais interdits (4,7\,\%). Nous ne la modifions pas, car la régler au vu de l'OOT reviendrait à calibrer le modèle sur l'échantillon de contrôle. Une classe « manquant » propre est à prévoir lors de la prochaine réestimation, après avoir vérifié l'origine de ces manquants dans le système d'information.
     \item \textbf{\texttt{NBJ\_ARR\_MAX\_13\_48M} en \SB{} (0,41) :} la classe des arriérés anciens supérieurs à 110 jours passe de 0,7 à 9,8\,\% des dossiers, et les deux classes intermédiaires presque à zéro. Un tel déplacement, sans hausse correspondante du défaut (11,1\,\% devient 5,8\,\%), signale plutôt un changement dans l'historique d'arriérés transmis qu'un changement de comportement des clients. L'ordre des classes reste cependant correct.
@@ -2232,14 +2179,290 @@ Le tableau~\ref{tab:ann_choix_methode} détaille le choix de la méthode de déc
 \end{longtable}
 \endgroup
 
-\section{Régression par ordre de liaison et première grille : détail par modèle}\label{ann:socle}
 
-Pour chaque modèle, la régression par ordre de liaison de la section~\ref{sec:socle}, estimée sur tout l'apprentissage, avec des erreurs standard groupées par client, et sa grille PDO (section~\ref{sec:grille_socle}). LR : statistique du rapport de vraisemblance entre la régression et le modèle sans la variable. OR : odds ratio de la classe par rapport à la référence, avec son intervalle de confiance à 95\,\%. $p$ : test de Wald robuste aux observations répétées d'un même client. La première classe de chaque variable est la référence, la moins risquée.
+\subsection{Discrétisation détaillée des variables des grilles}\label{ann:woe}
+
+Pour chaque variable des grilles finales, classes issues de la discrétisation, avant les regroupements de modalités de l'estimation (section~\ref{sec:modele}) : effectif, part et taux de défaut de chaque classe, et WOE, sur l'apprentissage et sur le test. Taux : taux de défaut de la classe. Le WOE est positif pour les classes moins risquées que la moyenne. Pour les variables qualitatives, les groupes G1, G2\ldots{} réunissent les modalités indiquées entre parenthèses.
+
+\begingroup\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{lrrrrrr}
+\caption{Discrétisation des variables de la grille \SA}\label{tab:ann_woe_SA}\\
+\toprule
+ & \multicolumn{4}{c}{\textbf{Apprentissage}} & \multicolumn{2}{c}{\textbf{Test}} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-7}
+\textbf{Classe} & \textbf{Dossiers} & \textbf{Part} & \textbf{Taux} & \textbf{WOE} & \textbf{Taux} & \textbf{WOE} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Classe} & \textbf{Dossiers} & \textbf{Part} & \textbf{Taux} & \textbf{WOE} & \textbf{Taux} & \textbf{WOE} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{7}{l}{\texttt{solde\_DAV\_moyen} \quad \textit{IV : 0,43 (apprentissage), 0,34 (test)}} \\
+\quad $]-\infty\,;\,770]$ & 27\,728 & 50,7\,\% & 0,89\,\% & $-0{,}44$ & 0,79\,\% & $-0{,}34$ \\
+\quad $]770\,;\,3\,500]$ & 11\,360 & 20,8\,\% & 0,40\,\% & 0,35 & 0,59\,\% & $-0{,}05$ \\
+\quad $]3\,500\,;\,+\infty[$ & 15\,605 & 28,5\,\% & 0,15\,\% & 1,35 & 0,15\,\% & 1,29 \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{CODITDBDF\_PAR} \quad \textit{IV : 0,16 (apprentissage), 0,24 (test)}} \\
+\quad G1 \textit{\footnotesize (0000)} & 54\,215 & 99,1\,\% & 0,54\,\% & 0,07 & 0,52\,\% & 0,09 \\
+\quad G2 \textit{\footnotesize (0002)} & 478 & 0,9\,\% & 5,02\,\% & $-2{,}23$ & 6,53\,\% & $-2{,}54$ \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{ENCOURS\_PAR} \quad \textit{IV : 0,53 (apprentissage), 0,61 (test)}} \\
+\quad $]-\infty\,;\,4\,000]$ & 25\,765 & 47,1\,\% & 0,92\,\% & $-0{,}47$ & 0,94\,\% & $-0{,}51$ \\
+\quad $]4\,000\,;\,150\,000]$ & 6\,744 & 12,3\,\% & 0,65\,\% & $-0{,}13$ & 0,56\,\% & $-0{,}01$ \\
+\quad $]150\,000\,;\,+\infty[$ & 22\,184 & 40,6\,\% & 0,15\,\% & 1,32 & 0,13\,\% & 1,46 \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{ARR\_TENDANCE} \quad \textit{IV : 0,50 (apprentissage), 0,63 (test)}} \\
+\quad G1 \textit{\footnotesize (aucun)} & 49\,203 & 90,0\,\% & 0,40\,\% & 0,37 & 0,37\,\% & 0,44 \\
+\quad G2 \textit{\footnotesize (ancien\_seul)} & 3\,403 & 6,2\,\% & 1,67\,\% & $-1{,}08$ & 1,92\,\% & $-1{,}25$ \\
+\quad G3 \textit{\footnotesize (recent\_seul, recurrent)} & 2\,087 & 3,8\,\% & 2,97\,\% & $-1{,}67$ & 3,08\,\% & $-1{,}73$ \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{anciennete\_jour\_sain\_M0} \quad \textit{IV : 0,64 (apprentissage), 0,91 (test)}} \\
+\quad $]-\infty\,;\,669]$ & 8\,338 & 15,2\,\% & 1,91\,\% & $-1{,}21$ & 2,13\,\% & $-1{,}34$ \\
+\quad $]669\,;\,3\,864]$ & 21\,754 & 39,8\,\% & 0,40\,\% & 0,35 & 0,41\,\% & 0,31 \\
+\quad $]3\,864\,;\,+\infty[$ & 24\,601 & 45,0\,\% & 0,28\,\% & 0,72 & 0,19\,\% & 1,08 \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{CAUSE\_SAIN\_M0} \quad \textit{IV : 0,44 (apprentissage), 0,53 (test)}} \\
+\quad G1 \textit{\footnotesize (eer, exception)} & 53\,178 & 97,2\,\% & 0,47\,\% & 0,21 & 0,44\,\% & 0,25 \\
+\quad G2 \textit{\footnotesize (fin de contagion, retour en sain)} & 1\,515 & 2,8\,\% & 4,49\,\% & $-2{,}10$ & 4,83\,\% & $-2{,}20$ \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{CRTAD\_AG\_NBJDE\_BB} \quad \textit{IV : 0,44 (apprentissage), 0,75 (test)}} \\
+\quad $]-\infty\,;\,4{,}5]$ & 47\,966 & 87,7\,\% & 0,39\,\% & 0,38 & 0,33\,\% & 0,55 \\
+\quad $]4{,}5\,;\,+\infty[$ & 6\,727 & 12,3\,\% & 1,89\,\% & $-1{,}20$ & 2,32\,\% & $-1{,}43$ \\
+\end{longtable}
+\endgroup
+
+\begingroup\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{lrrrrrr}
+\caption{Discrétisation des variables de la grille \SB}\label{tab:ann_woe_SB}\\
+\toprule
+ & \multicolumn{4}{c}{\textbf{Apprentissage}} & \multicolumn{2}{c}{\textbf{Test}} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-7}
+\textbf{Classe} & \textbf{Dossiers} & \textbf{Part} & \textbf{Taux} & \textbf{WOE} & \textbf{Taux} & \textbf{WOE} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Classe} & \textbf{Dossiers} & \textbf{Part} & \textbf{Taux} & \textbf{WOE} & \textbf{Taux} & \textbf{WOE} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{7}{l}{\texttt{solde\_crediteur} \quad \textit{IV : 1,97 (apprentissage), 1,72 (test)}} \\
+\quad $]-\infty\,;\,150]$ & 8\,107 & 9,1\,\% & 7,09\,\% & $-1{,}81$ & 7,38\,\% & $-1{,}85$ \\
+\quad $]150\,;\,5\,500]$ & 14\,112 & 15,9\,\% & 2,32\,\% & $-0{,}64$ & 1,81\,\% & $-0{,}39$ \\
+\quad $]5\,500\,;\,8\,400]$ & 5\,066 & 5,7\,\% & 0,93\,\% & 0,28 & 0,98\,\% & 0,21 \\
+\quad $]8\,400\,;\,26\,000]$ & 18\,947 & 21,4\,\% & 0,43\,\% & 1,05 & 0,42\,\% & 1,07 \\
+\quad $]26\,000\,;\,+\infty[$ & 42\,397 & 47,8\,\% & 0,14\,\% & 2,17 & 0,23\,\% & 1,68 \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{ARR\_GDT} \quad \textit{IV : 1,84 (apprentissage), 1,95 (test)}} \\
+\quad $]-\infty\,;\,1{,}1]$ & 80\,176 & 90,5\,\% & 0,48\,\% & 0,96 & 0,47\,\% & 0,98 \\
+\quad $]1{,}1\,;\,66]$ & 5\,636 & 6,4\,\% & 4,47\,\% & $-1{,}32$ & 3,78\,\% & $-1{,}15$ \\
+\quad $]66\,;\,+\infty[$ & 2\,817 & 3,2\,\% & 16,22\,\% & $-2{,}74$ & 17,67\,\% & $-2{,}84$ \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{TX\_UTIL\_DAV} \quad \textit{IV : 1,80 (apprentissage), 1,77 (test)}} \\
+\quad $]-\infty\,;\,1]$ & 54\,330 & 61,3\,\% & 0,20\,\% & 1,85 & 0,22\,\% & 1,72 \\
+\quad $]1\,;\,3{,}7]$ & 6\,373 & 7,2\,\% & 0,63\,\% & 0,67 & 0,59\,\% & 0,72 \\
+\quad $]3{,}7\,;\,9{,}7]$ & 8\,431 & 9,5\,\% & 1,36\,\% & $-0{,}11$ & 0,95\,\% & 0,25 \\
+\quad $]9{,}7\,;\,19]$ & 8\,553 & 9,7\,\% & 2,13\,\% & $-0{,}56$ & 2,22\,\% & $-0{,}60$ \\
+\quad $]19\,;\,+\infty[$ & 10\,942 & 12,3\,\% & 5,92\,\% & $-1{,}62$ & 6,09\,\% & $-1{,}65$ \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{bilan} \quad \textit{IV : 1,40 (apprentissage), 1,40 (test)}} \\
+\quad $]-\infty\,;\,0]$ & 42\,606 & 48,1\,\% & 0,10\,\% & 2,48 & 0,10\,\% & 2,46 \\
+\quad $]0\,;\,13]$ & 6\,168 & 7,0\,\% & 1,54\,\% & $-0{,}23$ & 1,28\,\% & $-0{,}05$ \\
+\quad $]13\,;\,+\infty[$ & 39\,855 & 45,0\,\% & 2,39\,\% & $-0{,}67$ & 2,43\,\% & $-0{,}69$ \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{CRTAD\_AG\_MVTAFF\_IND\_0010} \quad \textit{IV : 0,71 (apprentissage), 0,69 (test)}} \\
+\quad $]-\infty\,;\,4\,300]$ & 9\,716 & 11,0\,\% & 4,26\,\% & $-1{,}27$ & 4,64\,\% & $-1{,}36$ \\
+\quad $]4\,300\,;\,100\,000]$ & 13\,756 & 15,5\,\% & 1,96\,\% & $-0{,}47$ & 1,65\,\% & $-0{,}30$ \\
+\quad $]100\,000\,;\,170\,000]$ & 15\,919 & 18,0\,\% & 1,04\,\% & 0,17 & 0,82\,\% & 0,41 \\
+\quad $]170\,000\,;\,+\infty[$ & 49\,238 & 55,6\,\% & 0,49\,\% & 0,92 & 0,58\,\% & 0,76 \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{anciennete\_jour\_sain\_M0} \quad \textit{IV : 0,63 (apprentissage), 0,61 (test)}} \\
+\quad $]-\infty\,;\,530]$ & 5\,344 & 6,0\,\% & 5,01\,\% & $-1{,}44$ & 5,25\,\% & $-1{,}49$ \\
+\quad $]530\,;\,1\,500]$ & 11\,168 & 12,6\,\% & 2,42\,\% & $-0{,}69$ & 2,51\,\% & $-0{,}72$ \\
+\quad $]1\,500\,;\,3\,800]$ & 22\,360 & 25,2\,\% & 1,28\,\% & $-0{,}04$ & 1,09\,\% & 0,12 \\
+\quad $]3\,800\,;\,+\infty[$ & 49\,757 & 56,1\,\% & 0,53\,\% & 0,84 & 0,59\,\% & 0,74 \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{CODITDBDF\_PAR} \quad \textit{IV : 0,25 (apprentissage), 0,14 (test)}} \\
+\quad G1 \textit{\footnotesize (0000)} & 88\,105 & 99,4\,\% & 1,13\,\% & 0,09 & 1,17\,\% & 0,06 \\
+\quad G2 \textit{\footnotesize (0002)} & 524 & 0,6\,\% & 18,32\,\% & $-2{,}89$ & 12,39\,\% & $-2{,}44$ \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{CRTAE\_AG\_SLDEPA} \quad \textit{IV : 1,30 (apprentissage), 1,09 (test)}} \\
+\quad $]-\infty\,;\,5\,000]$ & 33\,499 & 37,8\,\% & 2,66\,\% & $-0{,}79$ & 2,60\,\% & $-0{,}76$ \\
+\quad $]5\,000\,;\,55\,000]$ & 10\,896 & 12,3\,\% & 1,14\,\% & 0,08 & 1,05\,\% & 0,16 \\
+\quad $]55\,000\,;\,160\,000]$ & 6\,670 & 7,5\,\% & 0,45\,\% & 1,00 & 0,70\,\% & 0,55 \\
+\quad $]160\,000\,;\,+\infty[$ & 37\,564 & 42,4\,\% & 0,12\,\% & 2,33 & 0,16\,\% & 2,02 \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{CRTAD\_AG\_NBJDE\_BB} \quad \textit{IV : 1,43 (apprentissage), 1,39 (test)}} \\
+\quad $]-\infty\,;\,5]$ & 49\,715 & 56,1\,\% & 0,21\,\% & 1,76 & 0,23\,\% & 1,69 \\
+\quad $]5\,;\,15]$ & 7\,965 & 9,0\,\% & 0,75\,\% & 0,49 & 0,75\,\% & 0,49 \\
+\quad $]15\,;\,24]$ & 4\,668 & 5,3\,\% & 1,35\,\% & $-0{,}10$ & 1,31\,\% & $-0{,}08$ \\
+\quad $]24\,;\,75]$ & 17\,461 & 19,7\,\% & 2,34\,\% & $-0{,}66$ & 2,29\,\% & $-0{,}63$ \\
+\quad $]75\,;\,+\infty[$ & 8\,820 & 10,0\,\% & 5,14\,\% & $-1{,}47$ & 5,25\,\% & $-1{,}49$ \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{RATIO\_ECR} \quad \textit{IV : 0,42 (apprentissage), 0,41 (test)}} \\
+\quad $]-\infty\,;\,0{,}23]$ & 63\,071 & 71,2\,\% & 0,81\,\% & 0,42 & 0,82\,\% & 0,41 \\
+\quad $]0{,}23\,;\,0{,}52]$ & 12\,535 & 14,1\,\% & 1,08\,\% & 0,13 & 1,19\,\% & 0,04 \\
+\quad $]0{,}52\,;\,0{,}94]$ & 5\,796 & 6,5\,\% & 1,92\,\% & $-0{,}45$ & 1,88\,\% & $-0{,}43$ \\
+\quad $]0{,}94\,;\,+\infty[$ & 7\,227 & 8,2\,\% & 4,58\,\% & $-1{,}35$ & 4,55\,\% & $-1{,}34$ \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{NBJ\_ARR\_MAX\_13\_48M} \quad \textit{IV : 0,79 (apprentissage), 0,64 (test)}} \\
+\quad $]-\infty\,;\,4{,}5]$ & 75\,010 & 84,6\,\% & 0,69\,\% & 0,59 & 0,74\,\% & 0,52 \\
+\quad $]4{,}5\,;\,16]$ & 4\,769 & 5,4\,\% & 2,54\,\% & $-0{,}74$ & 3,01\,\% & $-0{,}91$ \\
+\quad $]16\,;\,24]$ & 2\,835 & 3,2\,\% & 3,74\,\% & $-1{,}14$ & 3,02\,\% & $-0{,}92$ \\
+\quad $]24\,;\,110]$ & 2\,716 & 3,1\,\% & 6,70\,\% & $-1{,}75$ & 4,48\,\% & $-1{,}33$ \\
+\quad $]110\,;\,+\infty[$ & 629 & 0,7\,\% & 11,61\,\% & $-2{,}36$ & 10,07\,\% & $-2{,}21$ \\
+\quad manquant & 2\,670 & 3,0\,\% & 3,56\,\% & $-1{,}09$ & 4,54\,\% & $-1{,}34$ \\
+\end{longtable}
+\endgroup
+
+\begingroup\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{lrrrrrr}
+\caption{Discrétisation des variables de la grille \SM}\label{tab:ann_woe_SM}\\
+\toprule
+ & \multicolumn{4}{c}{\textbf{Apprentissage}} & \multicolumn{2}{c}{\textbf{Test}} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-7}
+\textbf{Classe} & \textbf{Dossiers} & \textbf{Part} & \textbf{Taux} & \textbf{WOE} & \textbf{Taux} & \textbf{WOE} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Classe} & \textbf{Dossiers} & \textbf{Part} & \textbf{Taux} & \textbf{WOE} & \textbf{Taux} & \textbf{WOE} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{7}{l}{\texttt{CRTAD\_IND\_0038\_min} \quad \textit{IV : 1,89 (apprentissage), 1,52 (test)}} \\
+\quad $]-\infty\,;\,20\,000]$ & 6\,712 & 16,3\,\% & 2,07\,\% & $-1{,}47$ & 1,92\,\% & $-1{,}41$ \\
+\quad $]20\,000\,;\,96\,000]$ & 6\,723 & 16,3\,\% & 0,59\,\% & $-0{,}22$ & 0,63\,\% & $-0{,}29$ \\
+\quad $]96\,000\,;\,+\infty[$ & 27\,812 & 67,4\,\% & 0,07\,\% & 1,89 & 0,10\,\% & 1,54 \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{CRTAD\_AG\_NBJDE\_BB\_max} \quad \textit{IV : 1,72 (apprentissage), 1,11 (test)}} \\
+\quad $]-\infty\,;\,1{,}5]$ & 26\,304 & 63,8\,\% & 0,09\,\% & 1,69 & 0,17\,\% & 1,03 \\
+\quad $]1{,}5\,;\,46]$ & 9\,660 & 23,4\,\% & 0,51\,\% & $-0{,}06$ & 0,43\,\% & 0,09 \\
+\quad $]46\,;\,+\infty[$ & 5\,283 & 12,8\,\% & 2,40\,\% & $-1{,}63$ & 2,17\,\% & $-1{,}53$ \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{ARR\_GDT} \quad \textit{IV : 0,99 (apprentissage), 0,82 (test)}} \\
+\quad $]-\infty\,;\,0]$ & 39\,876 & 96,7\,\% & 0,31\,\% & 0,43 & 0,33\,\% & 0,36 \\
+\quad $]0\,;\,+\infty[$ & 1\,371 & 3,3\,\% & 5,40\,\% & $-2{,}47$ & 4,79\,\% & $-2{,}35$ \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{CAUSE\_SAIN\_M0} \quad \textit{IV : 0,48 (apprentissage), 0,51 (test)}} \\
+\quad G1 \textit{\footnotesize (eer, exception)} & 40\,579 & 98,4\,\% & 0,40\,\% & 0,20 & 0,40\,\% & 0,19 \\
+\quad G2 \textit{\footnotesize (fin de contagion, retour en sain)} & 668 & 1,6\,\% & 5,69\,\% & $-2{,}53$ & 6,20\,\% & $-2{,}64$ \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{horsbilan} \quad \textit{IV : 0,52 (apprentissage), 0,75 (test)}} \\
+\quad $]-\infty\,;\,180]$ & 17\,102 & 41,5\,\% & 0,88\,\% & $-0{,}61$ & 0,96\,\% & $-0{,}70$ \\
+\quad $]180\,;\,790]$ & 8\,469 & 20,5\,\% & 0,25\,\% & 0,65 & 0,14\,\% & 1,18 \\
+\quad $]790\,;\,+\infty[$ & 15\,676 & 38,0\,\% & 0,17\,\% & 1,02 & 0,15\,\% & 1,13 \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{ENCOURS\_PAR\_max} \quad \textit{IV : 0,93 (apprentissage), 1,48 (test)}} \\
+\quad $]-\infty\,;\,60\,000]$ & 13\,405 & 32,5\,\% & 1,16\,\% & $-0{,}89$ & 1,28\,\% & $-0{,}99$ \\
+\quad $]60\,000\,;\,+\infty[$ & 27\,842 & 67,5\,\% & 0,15\,\% & 1,13 & 0,08\,\% & 1,70 \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{NBECR\_EVOLUTION\_A\_vs\_A1\_min} \quad \textit{IV : 0,26 (apprentissage), 0,37 (test)}} \\
+\quad $]-\infty\,;\,-0{,}21]$ & 9\,762 & 23,7\,\% & 0,97\,\% & $-0{,}71$ & 1,06\,\% & $-0{,}80$ \\
+\quad $]-0{,}21\,;\,+\infty[$ & 31\,485 & 76,3\,\% & 0,33\,\% & 0,38 & 0,30\,\% & 0,48 \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{SOLDE\_EVOLUTION\_T\_vs\_T1\_max} \quad \textit{IV : 0,28 (apprentissage), 0,31 (test)}} \\
+\quad $]-\infty\,;\,-0{,}46]$ & 4\,400 & 10,7\,\% & 1,34\,\% & $-1{,}04$ & 1,46\,\% & $-1{,}14$ \\
+\quad $]-0{,}46\,;\,-0{,}11]$ & 8\,047 & 19,5\,\% & 0,55\,\% & $-0{,}13$ & 0,29\,\% & 0,47 \\
+\quad $]-0{,}11\,;\,+\infty[$ & 28\,800 & 69,8\,\% & 0,33\,\% & 0,37 & 0,39\,\% & 0,21 \\
+\end{longtable}
+\endgroup
+
+\begingroup\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{lrrrrrr}
+\caption{Discrétisation des variables de la grille \SU}\label{tab:ann_woe_SU}\\
+\toprule
+ & \multicolumn{4}{c}{\textbf{Apprentissage}} & \multicolumn{2}{c}{\textbf{Test}} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-7}
+\textbf{Classe} & \textbf{Dossiers} & \textbf{Part} & \textbf{Taux} & \textbf{WOE} & \textbf{Taux} & \textbf{WOE} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Classe} & \textbf{Dossiers} & \textbf{Part} & \textbf{Taux} & \textbf{WOE} & \textbf{Taux} & \textbf{WOE} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{7}{l}{\texttt{ARR\_GDT} \quad \textit{IV : 1,41 (apprentissage), 1,48 (test)}} \\
+\quad $]-\infty\,;\,0{,}25]$ & 174\,641 & 94,6\,\% & 0,47\,\% & 0,62 & 0,46\,\% & 0,63 \\
+\quad $]0{,}25\,;\,20]$ & 3\,848 & 2,1\,\% & 3,22\,\% & $-1{,}34$ & 2,68\,\% & $-1{,}15$ \\
+\quad $]20\,;\,44]$ & 1\,756 & 1,0\,\% & 5,18\,\% & $-1{,}83$ & 4,24\,\% & $-1{,}63$ \\
+\quad $]44\,;\,72]$ & 1\,114 & 0,6\,\% & 8,08\,\% & $-2{,}31$ & 9,36\,\% & $-2{,}47$ \\
+\quad $]72\,;\,+\infty[$ & 3\,210 & 1,7\,\% & 14,98\,\% & $-3{,}00$ & 15,54\,\% & $-3{,}04$ \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{CRTAD\_AG\_NBJDE\_BB} \quad \textit{IV : 1,24 (apprentissage), 1,30 (test)}} \\
+\quad $]-\infty\,;\,4{,}75]$ & 125\,515 & 68,0\,\% & 0,25\,\% & 1,23 & 0,25\,\% & 1,25 \\
+\quad $]4{,}75\,;\,20{,}75]$ & 20\,131 & 10,9\,\% & 0,92\,\% & $-0{,}06$ & 0,78\,\% & 0,10 \\
+\quad $]20{,}75\,;\,81{,}75]$ & 29\,508 & 16,0\,\% & 2,15\,\% & $-0{,}92$ & 2,28\,\% & $-0{,}98$ \\
+\quad $]81{,}75\,;\,+\infty[$ & 9\,415 & 5,1\,\% & 4,94\,\% & $-1{,}78$ & 4,96\,\% & $-1{,}79$ \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{CRTAE\_AG\_SLDEPA} \quad \textit{IV : 0,99 (apprentissage), 1,01 (test)}} \\
+\quad $]-\infty\,;\,5\,700]$ & 78\,089 & 42,3\,\% & 1,68\,\% & $-0{,}67$ & 1,66\,\% & $-0{,}66$ \\
+\quad $]5\,700\,;\,52\,000]$ & 17\,283 & 9,4\,\% & 0,90\,\% & $-0{,}04$ & 0,88\,\% & $-0{,}02$ \\
+\quad $]52\,000\,;\,740\,000]$ & 40\,081 & 21,7\,\% & 0,22\,\% & 1,39 & 0,27\,\% & 1,16 \\
+\quad $]740\,000\,;\,+\infty[$ & 49\,116 & 26,6\,\% & 0,11\,\% & 2,10 & 0,08\,\% & 2,40 \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{MINSOLDE\_PAR} \quad \textit{IV : 1,57 (apprentissage), 1,60 (test)}} \\
+\quad $]-\infty\,;\,-670]$ & 27\,279 & 14,8\,\% & 3,42\,\% & $-1{,}40$ & 3,43\,\% & $-1{,}40$ \\
+\quad $]-670\,;\,2\,300]$ & 18\,756 & 10,2\,\% & 1,31\,\% & $-0{,}41$ & 1,38\,\% & $-0{,}47$ \\
+\quad $]2\,300\,;\,27\,000]$ & 27\,768 & 15,0\,\% & 0,88\,\% & $-0{,}02$ & 0,91\,\% & $-0{,}05$ \\
+\quad $]27\,000\,;\,54\,000]$ & 18\,622 & 10,1\,\% & 0,41\,\% & 0,76 & 0,31\,\% & 1,03 \\
+\quad $]54\,000\,;\,330\,000]$ & 54\,992 & 29,8\,\% & 0,13\,\% & 1,87 & 0,12\,\% & 1,98 \\
+\quad $]330\,000\,;\,+\infty[$ & 37\,152 & 20,1\,\% & 0,09\,\% & 2,31 & 0,10\,\% & 2,13 \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{horsbilan} \quad \textit{IV : 0,55 (apprentissage), 0,62 (test)}} \\
+\quad $]-\infty\,;\,190]$ & 89\,298 & 48,4\,\% & 1,48\,\% & $-0{,}54$ & 1,51\,\% & $-0{,}56$ \\
+\quad $]190\,;\,+\infty[$ & 95\,271 & 51,6\,\% & 0,30\,\% & 1,07 & 0,27\,\% & 1,18 \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{CODITDBDF\_PAR} \quad \textit{IV : 0,23 (apprentissage), 0,18 (test)}} \\
+\quad G1 \textit{\footnotesize (0000)} & 183\,426 & 99,4\,\% & 0,80\,\% & 0,09 & 0,81\,\% & 0,07 \\
+\quad G2 \textit{\footnotesize (0002)} & 1\,143 & 0,6\,\% & 12,25\,\% & $-2{,}77$ & 10,14\,\% & $-2{,}56$ \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{CAUSE\_SAIN\_M0} \quad \textit{IV : 0,30 (apprentissage), 0,32 (test)}} \\
+\quad G1 \textit{\footnotesize (eer, exception)} & 180\,497 & 97,8\,\% & 0,75\,\% & 0,15 & 0,74\,\% & 0,16 \\
+\quad G2 \textit{\footnotesize (fin de contagion, retour en sain)} & 4\,072 & 2,2\,\% & 6,21\,\% & $-2{,}02$ & 6,41\,\% & $-2{,}06$ \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{RATIO\_ECR} \quad \textit{IV : 0,30 (apprentissage), 0,34 (test)}} \\
+\quad $]-\infty\,;\,0{,}486386]$ & 148\,889 & 80,7\,\% & 0,65\,\% & 0,30 & 0,65\,\% & 0,29 \\
+\quad $]0{,}486386\,;\,0{,}8]$ & 8\,833 & 4,8\,\% & 1,26\,\% & $-0{,}38$ & 1,32\,\% & $-0{,}43$ \\
+\quad $]0{,}8\,;\,+\infty[$ & 17\,442 & 9,5\,\% & 2,69\,\% & $-1{,}15$ & 2,83\,\% & $-1{,}20$ \\
+\quad manquant & 9\,405 & 5,1\,\% & 0,68\,\% & 0,24 & 0,41\,\% & 0,73 \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{TX\_UTIL\_DAV} \quad \textit{IV : 1,13 (apprentissage), 1,19 (test)}} \\
+\quad $]-\infty\,;\,3{,}7]$ & 142\,492 & 77,2\,\% & 0,33\,\% & 0,97 & 0,32\,\% & 0,99 \\
+\quad $]3{,}7\,;\,18]$ & 20\,839 & 11,3\,\% & 1,46\,\% & $-0{,}52$ & 1,31\,\% & $-0{,}42$ \\
+\quad $]18\,;\,+\infty[$ & 21\,238 & 11,5\,\% & 3,91\,\% & $-1{,}53$ & 4,08\,\% & $-1{,}58$ \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{ARR\_TENDANCE} \quad \textit{IV : 1,05 (apprentissage), 0,95 (test)}} \\
+\quad G1 \textit{\footnotesize (aucun)} & 160\,083 & 86,7\,\% & 0,45\,\% & 0,67 & 0,47\,\% & 0,63 \\
+\quad G2 \textit{\footnotesize (ancien\_seul)} & 15\,036 & 8,1\,\% & 1,82\,\% & $-0{,}75$ & 1,91\,\% & $-0{,}80$ \\
+\quad G3 \textit{\footnotesize (recent\_seul, recurrent)} & 9\,450 & 5,1\,\% & 6,54\,\% & $-2{,}08$ & 6,11\,\% & $-2{,}01$ \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{Dfo\_max\_Mm4\_Mm36} \quad \textit{IV : 0,32 (apprentissage), 0,33 (test)}} \\
+\quad $]-\infty\,;\,0]$ & 182\,243 & 98,7\,\% & 0,76\,\% & 0,13 & 0,76\,\% & 0,14 \\
+\quad $]0\,;\,+\infty[$ & 2\,326 & 1,3\,\% & 9,24\,\% & $-2{,}45$ & 9,68\,\% & $-2{,}51$ \\
+\addlinespace[3pt]
+\multicolumn{7}{l}{\texttt{nb\_CB\_diff} \quad \textit{IV : 0,08 (apprentissage), 0,06 (test)}} \\
+\quad $]-\infty\,;\,0]$ & 171\,446 & 92,9\,\% & 0,92\,\% & $-0{,}06$ & 0,91\,\% & $-0{,}05$ \\
+\quad $]0\,;\,+\infty[$ & 13\,123 & 7,1\,\% & 0,22\,\% & 1,36 & 0,28\,\% & 1,10 \\
+\end{longtable}
+\endgroup
+
+
+\section{Régression par ordre de liaison : détail par modèle}\label{ann:socle}
+
+Pour chaque modèle, la régression par ordre de liaison de la section~\ref{sec:socle}, estimée sur tout l'apprentissage, avec des erreurs standard groupées par client, avec les points PDO qu'en donnerait la méthode de la section~\ref{sec:grille}. LR : statistique du rapport de vraisemblance entre la régression et le modèle sans la variable. OR : odds ratio de la classe par rapport à la référence, avec son intervalle de confiance à 95\,\%. $p$ : test de Wald robuste aux observations répétées d'un même client. La première classe de chaque variable est la référence, la moins risquée.
 
 \begingroup\small
 \setlength{\tabcolsep}{2.5pt}
 \begin{longtable}{lrlrrrrr}
-\caption{Régression par ordre de liaison et première grille \SA{} (6 variables, 7 coefficients)}\label{tab:ann_socle_SA}\\
+\caption{Régression par ordre de liaison \SA{} (6 variables, 7 coefficients)}\label{tab:ann_socle_SA}\\
 \toprule
 \textbf{Variable} & \textbf{LR} & \textbf{Classe} & \textbf{Coef.} & \textbf{OR} & \textbf{IC 95\,\%} & \textbf{$p$} & \textbf{Points} \\
 \midrule
@@ -2276,7 +2499,7 @@ Pour chaque modèle, la régression par ordre de liaison de la section~\ref{sec:
 \begingroup\small
 \setlength{\tabcolsep}{2.5pt}
 \begin{longtable}{lrlrrrrr}
-\caption{Régression par ordre de liaison et première grille \SB{} (8 variables, 19 coefficients)}\label{tab:ann_socle_SB}\\
+\caption{Régression par ordre de liaison \SB{} (8 variables, 19 coefficients)}\label{tab:ann_socle_SB}\\
 \toprule
 \textbf{Variable} & \textbf{LR} & \textbf{Classe} & \textbf{Coef.} & \textbf{OR} & \textbf{IC 95\,\%} & \textbf{$p$} & \textbf{Points} \\
 \midrule
@@ -2329,7 +2552,7 @@ Pour chaque modèle, la régression par ordre de liaison de la section~\ref{sec:
 \begingroup\small
 \setlength{\tabcolsep}{2.5pt}
 \begin{longtable}{lrlrrrrr}
-\caption{Régression par ordre de liaison et première grille \SM{} (9 variables, 13 coefficients)}\label{tab:ann_socle_SM}\\
+\caption{Régression par ordre de liaison \SM{} (9 variables, 13 coefficients)}\label{tab:ann_socle_SM}\\
 \toprule
 \textbf{Variable} & \textbf{LR} & \textbf{Classe} & \textbf{Coef.} & \textbf{OR} & \textbf{IC 95\,\%} & \textbf{$p$} & \textbf{Points} \\
 \midrule
@@ -2378,7 +2601,7 @@ Pour chaque modèle, la régression par ordre de liaison de la section~\ref{sec:
 \begingroup\small
 \setlength{\tabcolsep}{2.5pt}
 \begin{longtable}{lrlrrrrr}
-\caption{Régression par ordre de liaison et première grille \SU{} (9 variables, 21 coefficients)}\label{tab:ann_socle_SU}\\
+\caption{Régression par ordre de liaison \SU{} (9 variables, 21 coefficients)}\label{tab:ann_socle_SU}\\
 \toprule
 \textbf{Variable} & \textbf{LR} & \textbf{Classe} & \textbf{Coef.} & \textbf{OR} & \textbf{IC 95\,\%} & \textbf{$p$} & \textbf{Points} \\
 \midrule
@@ -2822,7 +3045,7 @@ constante & $-$8,654 & $< 10^{-300}$ & --- & --- \\
 
 \section{Recherche de modélisation : variantes explorées}\label{ann:recherche}
 
-Le notebook 3a explore, pour chaque modèle, sept variantes de régression logistique et cinq modèles d'apprentissage automatique, avant que la méthode commune ne soit fixée (section~\ref{sec:modele}). Les Gini de validation sont ceux d'un modèle estimé sur 80\,\% de l'apprentissage ; le test n'a servi qu'à la lecture de ces tableaux, pas au choix du modèle final. La recherche a été refaite sur la discrétisation actuelle. Le modèle final de la section~\ref{sec:modele} est la variante L3 en \SB, et la variante L6 en \SA, en \SM{} et dans le modèle unique. Ce choix a été fait en validation croisée sur tout l'apprentissage, et non sur la validation simple de ces tableaux. En \SM, c'est la recherche qui a signalé L6 : son Gini de validation dépasse celui de L3 (0,856 contre 0,818). Seuls les hyperparamètres du XGBoost réglé datent de la version précédente de la discrétisation (section~\ref{sec:challengers}).
+La phase de recherche explore, pour chaque modèle, sept variantes de régression logistique et cinq modèles d'apprentissage automatique, avant que la méthode commune ne soit fixée (section~\ref{sec:modele}). Les Gini de validation sont ceux d'un modèle estimé sur 80\,\% de l'apprentissage ; le test n'a servi qu'à la lecture de ces tableaux, pas au choix du modèle final. La recherche a été refaite sur la discrétisation actuelle. Le modèle final de la section~\ref{sec:modele} est la variante L3 en \SB, et la variante L6 en \SA, en \SM{} et dans le modèle unique. Ce choix a été fait en validation croisée sur tout l'apprentissage, et non sur la validation simple de ces tableaux. En \SM, c'est la recherche qui a signalé L6 : son Gini de validation dépasse celui de L3 (0,856 contre 0,818). Le réglage des hyperparamètres du XGBoost est détaillé en section~\ref{sec:xgb}.
 
 \begin{table}[H]
 \centering

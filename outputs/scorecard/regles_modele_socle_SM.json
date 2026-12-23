@@ -1,0 +1,85 @@
+{
+  "CRTAD_IND_0038_min": {
+    "type": "num",
+    "bornes": [
+      20000.0,
+      96000.0
+    ],
+    "missing": "]-inf ; 2e+04]",
+    "methode": "arbre"
+  },
+  "MINSOLDE_PAR": {
+    "type": "num",
+    "bornes": [
+      -620.0
+    ],
+    "missing": "]-inf ; -620]",
+    "methode": "arbre + regroupement"
+  },
+  "CRTAD_AG_NBJDE_BB_max": {
+    "type": "num",
+    "bornes": [
+      1.5,
+      46.0
+    ],
+    "missing": "]46 ; +inf]",
+    "methode": "arbre"
+  },
+  "ARR_GDT": {
+    "type": "num",
+    "bornes": [
+      0.0
+    ],
+    "missing": "]0 ; +inf]",
+    "methode": "quantiles"
+  },
+  "ARR_TENDANCE": {
+    "type": "quali",
+    "groupes": {
+      "ancien_seul": "G1",
+      "aucun": "G1",
+      "recent_seul": "G3",
+      "recurrent": "G3"
+    },
+    "ordre": [
+      "G1",
+      "G3"
+    ],
+    "missing": "G1",
+    "methode": "modalites"
+  },
+  "ENCOURS_PAR_min": {
+    "type": "num",
+    "bornes": [
+      140000.0
+    ],
+    "missing": "]-inf ; 1.4e+05]",
+    "methode": "quantiles"
+  },
+  "SOLDE_EVOLUTION_T_vs_T4_min": {
+    "type": "num",
+    "bornes": [
+      -0.75,
+      -0.27
+    ],
+    "missing": "]-0.75 ; -0.27]",
+    "methode": "arbre"
+  },
+  "anciennete_jour_sain_M0": {
+    "type": "num",
+    "bornes": [
+      640.0,
+      3200.0
+    ],
+    "missing": "]-inf ; 640]",
+    "methode": "arbre"
+  },
+  "nb_crt_distincts": {
+    "type": "num",
+    "bornes": [
+      3.0
+    ],
+    "missing": "]-inf ; 3]",
+    "methode": "quantiles"
+  }
+}

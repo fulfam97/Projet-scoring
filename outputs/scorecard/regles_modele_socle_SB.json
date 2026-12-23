@@ -1,0 +1,82 @@
+{
+  "solde_crediteur": {
+    "type": "num",
+    "bornes": [
+      150.0,
+      5500.0,
+      8400.0,
+      26000.0
+    ],
+    "missing": "]-inf ; 150]",
+    "methode": "xgb"
+  },
+  "ARR_GDT": {
+    "type": "num",
+    "bornes": [
+      66.0
+    ],
+    "missing": "]66 ; +inf]",
+    "methode": "xgb + regroupement"
+  },
+  "TX_UTIL_DAV": {
+    "type": "num",
+    "bornes": [
+      3.7,
+      9.7,
+      19.0
+    ],
+    "missing": "]19 ; +inf]",
+    "methode": "arbre + regroupement"
+  },
+  "bilan": {
+    "type": "num",
+    "bornes": [
+      0.0,
+      13.0
+    ],
+    "missing": "]13 ; +inf]",
+    "methode": "quantiles"
+  },
+  "CRTAD_AG_MVTAFF_IND_0010": {
+    "type": "num",
+    "bornes": [
+      4300.0,
+      100000.0,
+      170000.0
+    ],
+    "missing": "]-inf ; 4300]",
+    "methode": "xgb"
+  },
+  "anciennete_jour_sain_M0": {
+    "type": "num",
+    "bornes": [
+      530.0,
+      1500.0,
+      3800.0
+    ],
+    "missing": "]-inf ; 530]",
+    "methode": "arbre"
+  },
+  "CRTAD_AG_NBJDE_BC": {
+    "type": "num",
+    "bornes": [
+      30.0,
+      64.0
+    ],
+    "missing": "]64 ; +inf]",
+    "methode": "xgb + regroupement"
+  },
+  "CODITDBDF_PAR": {
+    "type": "quali",
+    "groupes": {
+      "0000": "G1",
+      "0002": "G2"
+    },
+    "ordre": [
+      "G1",
+      "G2"
+    ],
+    "missing": "G2",
+    "methode": "modalites"
+  }
+}

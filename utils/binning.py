@@ -194,31 +194,39 @@ def regle_fine(df: pl.DataFrame, var: str, max_modalites: int = 10, n_bins: int 
 
 def _fusion(n: np.ndarray, nd: np.ndarray, part_min: float, defauts_min: int, ecart_min: float,
             monotone: bool) -> list[list[int]]:
-    """Fusionne des classes adjacentes jusqu'à respecter effectif minimal, défauts minimaux,
-    monotonie et écart relatif de risque minimal. n, nd : effectifs et défauts (classes x périodes) ;
-    l'écart retenu pour une paire est le pire entre global et chaque période (4.6).
-    Renvoie les groupes (indices des classes fines)."""
+    """Fusionne des classes adjacentes jusqu'à respecter :
+    1. effectif minimal (part_min) et défauts minimaux (defauts_min) ;
+    2. monotonie globale (si imposée) ;
+    3. absence d'inversion mensuelle de l'ordre de risque (4.6 : ordre conservé à chaque période) ;
+    4. écart relatif global de taux de défaut d'au moins ecart_min (30 % sur le taux moyen, 4.6).
+    n, nd : effectifs et défauts (classes x périodes). Renvoie les groupes (indices des classes fines)."""
     groupes = [[i] for i in range(len(n))]
     total = n.sum()
     while len(groupes) > 1:
         ng = np.array([n[g].sum(axis=0) for g in groupes])            # classes x périodes
         dg = np.array([nd[g].sum(axis=0) for g in groupes])
         n_tot, d_tot = ng.sum(axis=1), dg.sum(axis=1)
-        taux = (d_tot + 0.5) / (n_tot + 1)
+        taux_lisse = (d_tot + 0.5) / (n_tot + 1)
+        taux = d_tot / np.maximum(n_tot, 1) if (d_tot > 0).all() else taux_lisse
         taux_p = (dg + 0.5) / (ng + 1)
 
         if monotone:
             sens = 1 if np.polyfit(np.arange(len(taux)), taux, 1, w=np.sqrt(n_tot))[0] >= 0 else -1
         else:
             sens = np.where(np.diff(taux) >= 0, 1, -1)                # sens propre à chaque paire
-        ecarts = np.minimum(_ecarts(taux, sens), _ecarts(taux_p, sens).min(axis=1))
+        ecarts_glob = _ecarts(taux, sens)
+        ecarts_mois = _ecarts(taux_p, sens).min(axis=1)
         petits = np.flatnonzero((n_tot < part_min * total) | (d_tot < defauts_min))
         if petits.size:
             k = petits[np.argmin(n_tot[petits])]
             j = min((v for v in (k - 1, k + 1) if 0 <= v < len(groupes)), key=lambda v: abs(taux[v] - taux[k]))
             i = min(k, j)
-        elif ecarts.min() < ecart_min:
-            i = int(np.argmin(ecarts))
+        elif ecarts_glob.min() < 0.0:
+            i = int(np.argmin(ecarts_glob))
+        elif ecarts_mois.min() < 0.0:
+            i = int(np.argmin(ecarts_mois))
+        elif ecarts_glob.min() < ecart_min:
+            i = int(np.argmin(ecarts_glob))
         else:
             break
         groupes[i:i + 2] = [groupes[i] + groupes[i + 1]]
@@ -387,18 +395,33 @@ def psi_mensuel(df: pl.DataFrame, var: str, regle: dict, date: str) -> float:
 def evaluer_regle(train: pl.DataFrame, test: pl.DataFrame, var: str, target: str, date: str, regle: dict,
                   ecart_min: float = 0.3, psi_max: float = 0.1) -> dict:
     """Indicateurs d'une règle : IV et Gini (train / test), nombre de classes, monotonie, ordre conservé sur
-    le test, stabilité temporelle en risque (écart ≥ ecart_min chaque période) et en volume (PSI < psi_max)."""
+    le test (audit passif uniquement, 1.5.1), stabilité en risque (écart global >= ecart_min et aucune inversion
+    mensuelle : ecart_min_mois >= 0, 4.6) et stabilité en volume (PSI < psi_max, 4.6)."""
     t_train, t_test = table_regle(train, var, target, regle), table_regle(test, var, target, regle)
+    taux_tr = t_train.filter(pl.col("classe") != "missing")["taux_defaut"].to_numpy()
+    if len(taux_tr) > 1:
+        lo = np.minimum(taux_tr[1:], taux_tr[:-1])
+        ecarts_paires = np.where(
+            lo > 0,
+            np.abs(np.diff(taux_tr)) / np.maximum(lo, 1e-15),
+            np.where(np.diff(taux_tr) == 0, 0.0, np.inf),
+        )
+        ecart_glob_min = float(ecarts_paires.min())
+    else:
+        ecart_glob_min = None
     ecart = stabilite_regle(train, var, target, date, regle)["ecart_min_suivante"].drop_nulls().drop_nans()
     psi = psi_mensuel(train, var, regle, date)
+    stable_glob = ecart_glob_min is None or ecart_glob_min >= ecart_min
+    stable_mois = bool(ecart.ge(0.0).all())
     return {
         "variable": var, "methode": regle.get("methode"), "n_classes": t_train.height,
         "iv_train": t_train["iv"].sum(), "iv_test": t_test["iv"].sum(),
         "gini_train": gini_univarie(train, var, target, regle),
         "gini_test": gini_univarie(test, var, target, regle, ref=train),
         "monotone": est_monotone(t_train), "ordre_conserve_test": meme_ordre(t_train, t_test),
+        "ecart_global_min": ecart_glob_min,
         "ecart_min_mois": ecart.min() if ecart.len() else None, "psi_max_mois": psi,
-        "stable": bool(ecart.ge(ecart_min).all()) and psi < psi_max,
+        "stable": stable_glob and stable_mois and psi < psi_max,
     }
 
 
@@ -417,20 +440,21 @@ def comparer_methodes(train: pl.DataFrame, test: pl.DataFrame, var: str, target:
 
 
 def choisir_methode(comparaison: pl.DataFrame, tolerance: float = 0.05) -> str:
-    """Méthode retenue pour une variable : parmi les règles stables et dont l'ordre des classes se
-    conserve sur le test (à défaut toutes), celles dont l'IV test est à moins de `tolerance` (relatif) de la meilleure, puis la plus
-    parcimonieuse (moins de classes), puis la meilleure IV test."""
-    ok = comparaison.filter(pl.col("stable") & pl.col("ordre_conserve_test"))
+    """Méthode retenue pour une variable (sur l'apprentissage uniquement, 1.5.1) : parmi les règles stables
+    d'au moins 2 classes (à défaut toutes), celles dont l'IV train est à moins de `tolerance` (relatif) de la
+    meilleure, puis la plus parcimonieuse (moins de classes), puis la meilleure IV train."""
+    ok = comparaison.filter(pl.col("stable") & (pl.col("n_classes") >= 2))
     c = ok if ok.height else comparaison
-    proches = c.filter(pl.col("iv_test") >= (1 - tolerance) * c["iv_test"].max())
-    return proches.sort(["n_classes", "iv_test"], descending=[False, True])["methode"][0]
+    proches = c.filter(pl.col("iv_train") >= (1 - tolerance) * c["iv_train"].max())
+    return proches.sort(["n_classes", "iv_train"], descending=[False, True])["methode"][0]
 
 
 def binning_auto(train: pl.DataFrame, test: pl.DataFrame, variables: list[str], target: str, date: str,
                  non_monotones: tuple[str, ...] = (), tolerance: float = 0.05, max_modalites: int = 10,
                  params_variables: dict[str, dict] | None = None, psi_max: float = 0.1,
                  **params) -> tuple[dict[str, dict], pl.DataFrame, pl.DataFrame]:
-    """Pour chaque variable : les 3 méthodes de découpage fin + regroupement, puis choix (choisir_methode).
+    """Pour chaque variable : les 3 méthodes de découpage fin + regroupement sur train, puis choix (choisir_methode)
+    sur train uniquement.
     params : n_bins, part_min, defauts_min, ecart_min (transmis à regle_par_methode) ;
     params_variables : surcharges par variable (ex. part_min plus bas pour une modalité rare à risque fort, 4.5) ;
     psi_max : seuil de stabilité en volume (PSI mensuel).
@@ -444,7 +468,7 @@ def binning_auto(train: pl.DataFrame, test: pl.DataFrame, variables: list[str], 
         comparaisons.append(comp.with_columns(retenue=pl.col("methode") == m))
         retenues.append(comp.filter(pl.col("methode") == m))
     synthese = pl.concat(retenues).with_columns(
-        pouvoir=pl.col("iv_test").map_elements(_siddiqi, return_dtype=pl.String)).sort("iv_test", descending=True)
+        pouvoir=pl.col("iv_train").map_elements(_siddiqi, return_dtype=pl.String)).sort("iv_train", descending=True)
     return regles, synthese, pl.concat(comparaisons)
 
 def _arrondi(x: float, chiffres: int) -> float:
@@ -471,24 +495,34 @@ def arrondir_bornes(regle: dict, chiffres: int = 2) -> dict:
 
 def arrondir_regles(train: pl.DataFrame, test: pl.DataFrame, regles: dict[str, dict], target: str, date: str,
                     chiffres: int = 2, tolerance: float = 0.05, ecart_min: float = 0.3,
-                    psi_max: float = 0.1) -> tuple[dict[str, dict], pl.DataFrame, pl.DataFrame]:
-    """Arrondit les bornes de chaque règle et ne garde l'arrondi que s'il ne dégrade pas le découpage :
-    toujours stable, ordre conservé sur le test, IV test à moins de `tolerance` (relatif) de l'IV d'origine.
+                    psi_max: float = 0.1, part_min: float = 0.0, defauts_min: int = 0,
+                    params_variables: dict[str, dict] | None = None) -> tuple[dict[str, dict], pl.DataFrame, pl.DataFrame]:
+    """Arrondit les bornes de chaque règle et ne garde l'arrondi que s'il ne dégrade pas le découpage sur train
+    (1.5.1, 4.7) : toujours stable, monotonie et contraintes de volume/défauts préservées, IV train à moins de
+    `tolerance` (relatif) de l'IV train d'origine.
     Renvoie les règles finales, leur synthèse et le bilan de l'arrondi variable par variable."""
     finales, lignes, bilan = {}, [], []
     for v, r in regles.items():
         avant = evaluer_regle(train, test, v, target, date, r, ecart_min, psi_max)
         ra = arrondir_bornes(r, chiffres)
-        apres = avant if ra == r else evaluer_regle(train, test, v, target, date, ra, ecart_min, psi_max)
-        garde = (ra != r and apres["stable"] and apres["ordre_conserve_test"]
-                 and apres["iv_test"] >= (1 - tolerance) * avant["iv_test"])
+        if ra == r:
+            apres, vol_ok = avant, True
+        else:
+            apres = evaluer_regle(train, test, v, target, date, ra, ecart_min, psi_max)
+            p_min = (params_variables or {}).get(v, {}).get("part_min", part_min)
+            t_ap = table_regle(train, v, target, ra)
+            vol_ok = bool((t_ap["part_population"] >= p_min).all() and (t_ap["n_defaut"] >= defauts_min).all())
+        garde = (ra != r and vol_ok and apres["n_classes"] >= 2 and apres["stable"]
+                 and (not avant["monotone"] or apres["monotone"])
+                 and apres["iv_train"] >= (1 - tolerance) * avant["iv_train"])
         finales[v] = ra if garde else r
         lignes.append(apres if garde else avant)
         bilan.append({"variable": v, "bornes_origine": str(r.get("bornes")), "bornes_arrondies": str(ra.get("bornes")),
+                      "iv_train_origine": avant["iv_train"], "iv_train_arrondi": apres["iv_train"],
                       "iv_test_origine": avant["iv_test"], "iv_test_arrondi": apres["iv_test"],
-                      "stable_arrondi": apres["stable"], "arrondi_retenu": garde})
+                      "stable_arrondi": apres["stable"] and vol_ok, "arrondi_retenu": garde})
     synthese = pl.DataFrame(lignes).with_columns(
-        pouvoir=pl.col("iv_test").map_elements(_siddiqi, return_dtype=pl.String)).sort("iv_test", descending=True)
+        pouvoir=pl.col("iv_train").map_elements(_siddiqi, return_dtype=pl.String)).sort("iv_train", descending=True)
     return finales, synthese, pl.DataFrame(bilan)
 
 
@@ -498,7 +532,8 @@ LIBELLES_METHODES = {"quantiles": "Quantiles", "arbre": "Arbre", "xgb": "XGBoost
 
 def presenter_synthese(synthese: pl.DataFrame, selection: pl.DataFrame | None = None,
                        iv_suspect: float = 0.5) -> pl.DataFrame:
-    """Synthèse du binning en clair : une ligne par variable, colonnes renommées, verdict explicite.
+    """Synthèse du binning en clair : une ligne par variable, colonnes renommées, verdict fondé uniquement sur train
+    (ordre conservé sur le test affiché à titre d'audit passif, 1.5.1).
     Avec la sortie de selection_non_redondante, le verdict intègre le contrôle des redondances."""
     if selection is not None:
         synthese = synthese.join(selection.select("variable", "redondante_avec"), on="variable", how="left")
@@ -509,13 +544,12 @@ def presenter_synthese(synthese: pl.DataFrame, selection: pl.DataFrame | None = 
     verdict = (
         pl.when(pl.col("n_classes") == 1).then(pl.lit("écartée : une seule classe"))
         .when(~pl.col("stable")).then(pl.lit(f"{revoir} : instable dans le temps"))
-        .when(~pl.col("ordre_conserve_test")).then(pl.lit(f"{revoir} : ordre des classes non conservé sur le test"))
         .when(pl.col("redondante_avec").is_not_null())
         .then(pl.lit("écartée : redondante avec ") + pl.col("redondante_avec"))
-        .when(pl.col("iv_test") > iv_suspect).then(pl.lit(f"{valide} : IV élevée, vérifier la fuite"))
+        .when(pl.col("iv_train") > iv_suspect).then(pl.lit(f"{valide} : IV élevée, vérifier la fuite"))
         .otherwise(pl.lit(valide))
     )
-    return synthese.sort("iv_test", descending=True).select(
+    return synthese.sort("iv_train", descending=True).select(
         pl.col("variable").alias("Variable"),
         pl.col("methode").replace_strict(LIBELLES_METHODES, default=pl.col("methode")).alias("Méthode"),
         pl.col("n_classes").alias("Classes"),
@@ -523,6 +557,8 @@ def presenter_synthese(synthese: pl.DataFrame, selection: pl.DataFrame | None = 
         pl.col("iv_test").round(2).alias("IV test"),
         pl.col("gini_test").round(2).alias("Gini test"),
         pl.col("pouvoir").alias("Pouvoir (Siddiqi)"),
+        pl.col("ecart_global_min").round(3).alias("Écart global min"),
+        pl.col("ecart_min_mois").round(3).alias("Écart mois min"),
         pl.col("psi_max_mois").round(3).alias("PSI max / mois"),
         pl.col("stable").replace_strict({True: "oui", False: "non"}, return_dtype=pl.String).alias("Stable / mois"),
         pl.col("ordre_conserve_test").replace_strict({True: "oui", False: "non"}, return_dtype=pl.String)
@@ -588,15 +624,15 @@ def redondances_classes(df: pl.DataFrame, regles: dict[str, dict], seuil: float 
 
 def selection_non_redondante(synthese: pl.DataFrame, paires: pl.DataFrame, iv_min: float = 0.02,
                              critere: str = "iv_train") -> pl.DataFrame:
-    """Statut de chaque variable après binning. Seules peuvent être retenues les variables au découpage valide
-    (au moins 2 classes, stable chaque mois, ordre des classes conservé sur le test) et discriminantes
-    (critere >= iv_min). Parcours par `critere` décroissant (IV d'apprentissage : le test ne départage pas) ;
-    une variable est écartée si elle est trop liée (V de Cramér) à une variable déjà retenue, sa représentante."""
+    """Statut de chaque variable après binning (sur train uniquement, 1.5.1). Seules peuvent être retenues les
+    variables au découpage valide (au moins 2 classes et stable sur train) et discriminantes (critere >= iv_min).
+    Parcours par `critere` décroissant (IV train) ; écartée si V de Cramér >= seuil avec une variable déjà retenue.
+    `ordre_conserve_test` est conservé uniquement à titre d'audit passif."""
     voisins = {}
     for a, b in zip(paires["var1"], paires["var2"]):
         voisins.setdefault(a, set()).add(b)
         voisins.setdefault(b, set()).add(a)
-    valide = (pl.col("n_classes") >= 2) & pl.col("stable") & pl.col("ordre_conserve_test")
+    valide = (pl.col("n_classes") >= 2) & pl.col("stable")
     retenues, redondante = [], {}
     for v in synthese.filter(valide & (pl.col(critere) >= iv_min)).sort(critere, descending=True)["variable"]:
         representante = next((k for k in retenues if k in voisins.get(v, ())), None)
@@ -611,7 +647,6 @@ def selection_non_redondante(synthese: pl.DataFrame, paires: pl.DataFrame, iv_mi
     ).with_columns(
         statut=pl.when(pl.col("n_classes") < 2).then(pl.lit("écartée : une seule classe"))
         .when(~pl.col("stable")).then(pl.lit("écartée : instable dans le temps"))
-        .when(~pl.col("ordre_conserve_test")).then(pl.lit("écartée : ordre des classes non conservé sur le test"))
         .when(pl.col(critere) < iv_min).then(pl.lit("écartée : non discriminante après binning"))
         .when(pl.col("redondante_avec").is_not_null()).then(pl.lit("écartée : redondante"))
         .otherwise(pl.lit("retenue"))
@@ -776,7 +811,7 @@ def _fusionner_chaine(chaine: list[dict], ordonnee: bool, sens: int, n_min: int,
             chi2 = {k: _chi2(chaine[k], chaine[k + 1]) for k in paires}
             rompues = [k for k in paires if sens and sens * (_tdr(chaine[k + 1]) - _tdr(chaine[k])) <= 0]
             faibles = [k for k in paires if _ecart_relatif(chaine[k], chaine[k + 1]) < seuil_ecart
-                       or _ecart_min_mois(chaine[k], chaine[k + 1], sens if ordonnee else 1) < seuil_ecart
+                       or _ecart_min_mois(chaine[k], chaine[k + 1], sens if ordonnee else 1) < 0.0
                        or (alpha is not None and chi2[k][1] > alpha)]
             trop = paires if max_classes and len(chaine) > max_classes else []
             candidates = rompues or faibles or trop
@@ -848,7 +883,7 @@ def decouper_variable(df: pl.DataFrame, var: str, target: str, methode: str = "q
         k = min(range(len(chaine)), key=lambda i: abs(_tdr(chaine[i]) - _tdr(manquant)))
         trop_petit = manquant["n"] < n_min or manquant["n_defaut"] < min_defauts
         proche = (_ecart_relatif(manquant, chaine[k]) < seuil_ecart
-                  or _ecart_min_mois(*sorted((chaine[k], manquant), key=_tdr), 1) < seuil_ecart
+                  or _ecart_min_mois(*sorted((chaine[k], manquant), key=_tdr), 1) < 0.0
                   or (alpha is not None and _chi2(manquant, chaine[k])[1] > alpha))
         if trop_petit or proche:
             chaine[k] = _unir(chaine[k], manquant)

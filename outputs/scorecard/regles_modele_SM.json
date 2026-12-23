@@ -1,68 +1,21 @@
 {
-  "CRTAD_IND_0015_max": {
+  "CRTAD_IND_0038_min": {
     "type": "num",
     "bornes": [
-      0.0,
-      21.0
+      20000.0,
+      96000.0
     ],
-    "missing": "]21 ; +inf]",
-    "methode": "quantiles"
-  },
-  "ENCOURS_PAR_max": {
-    "type": "num",
-    "bornes": [
-      60000.0
-    ],
-    "missing": "]-inf ; 6e+04]",
+    "missing": "]-inf ; 2e+04]",
     "methode": "arbre"
   },
-  "NBJ_ARR_MAX_12M": {
+  "CRTAD_AG_NBJDE_BB_max": {
     "type": "num",
     "bornes": [
-      20.0
+      1.5,
+      46.0
     ],
-    "missing": "]-inf ; 20]",
-    "methode": "arbre + regroupement"
-  },
-  "anciennete_jour_sain_M0": {
-    "type": "num",
-    "bornes": [
-      1900.0
-    ],
-    "missing": "]-inf ; 1900]",
-    "methode": "quantiles"
-  },
-  "RATIO_ECR_max": {
-    "type": "num",
-    "bornes": [
-      0.27
-    ],
-    "missing": "]0.27 ; +inf]",
+    "missing": "]46 ; +inf]",
     "methode": "arbre"
-  },
-  "TX_UTIL_DAV": {
-    "type": "num",
-    "bornes": [
-      22.0
-    ],
-    "missing": "]22 ; +inf]",
-    "methode": "quantiles + regroupement"
-  },
-  "SOLDE_EVOLUTION_T_vs_T4_min": {
-    "type": "num",
-    "bornes": [
-      -0.75
-    ],
-    "missing": "]-inf ; -0.75]",
-    "methode": "arbre"
-  },
-  "SOLDE_EVOLUTION_T_vs_T1_min": {
-    "type": "num",
-    "bornes": [
-      -0.62
-    ],
-    "missing": "]-0.62 ; +inf]",
-    "methode": "xgb + regroupement"
   },
   "ARR_GDT": {
     "type": "num",
@@ -71,16 +24,6 @@
     ],
     "missing": "]0 ; +inf]",
     "methode": "quantiles"
-  },
-  "MINSOLDE_PAR_min": {
-    "type": "num",
-    "bornes": [
-      -170.0,
-      13000.0,
-      51000.0
-    ],
-    "missing": "]-inf ; -170]",
-    "methode": "xgb"
   },
   "CAUSE_SAIN_M0": {
     "type": "quali",
@@ -96,5 +39,37 @@
     ],
     "missing": "G2",
     "methode": "modalites"
+  },
+  "horsbilan": {
+    "type": "num",
+    "bornes": [
+      180.0
+    ],
+    "missing": "]-inf ; 180]",
+    "methode": "arbre + regroupement"
+  },
+  "ENCOURS_PAR_max": {
+    "type": "num",
+    "bornes": [
+      60000.0
+    ],
+    "missing": "]-inf ; 6e+04]",
+    "methode": "arbre"
+  },
+  "NBECR_EVOLUTION_A_vs_A1_min": {
+    "type": "num",
+    "bornes": [
+      -0.21
+    ],
+    "missing": "]-inf ; -0.21]",
+    "methode": "xgb"
+  },
+  "SOLDE_EVOLUTION_T_vs_T1_max": {
+    "type": "num",
+    "bornes": [
+      -0.11
+    ],
+    "missing": "]-inf ; -0.11]",
+    "methode": "arbre + regroupement"
   }
 }

@@ -54,6 +54,41 @@ def grille_normalisee(res, groupes: dict[str, list[int]], ordres: dict[str, list
     return g.with_columns(pl.col("points").round(0).cast(pl.Int64)) if arrondi else g
 
 
+def contributions_grille(df: pl.DataFrame, res, groupes: dict[str, list[int]], ordres: dict[str, list[str]],
+                         regles: dict[str, dict], total: float = 1000) -> pl.DataFrame:
+    """Contributions des variables sur la grille normalisée 0–1000 (cours 6.3.3 et 6.4), évaluées sur `df` (train) :
+    - CTR_pct = max_k SC(j, k) / (total / 100), poids maximal théorique dans l'échelle (somme = 100 %) ;
+    - q = sigma_j / Σ_v sigma_v, part effective dans la dispersion du score pondérée par les effectifs observés
+      (rigoureusement identique entre grille PDO et grille normalisée)."""
+    g = grille_normalisee(res, groupes, ordres, total=total, arrondi=False)
+    parts = pl.concat([
+        appliquer_regle(df, v, regles[v])
+        .group_by("classe")
+        .agg(n=pl.len())
+        .with_columns(variable=pl.lit(v), part=pl.col("n") / df.height)
+        .select("variable", "classe", "n", "part")
+        for v in groupes
+    ])
+    t = g.join(parts, on=["variable", "classe"], how="left").with_columns(
+        pl.col("n").fill_null(0), pl.col("part").fill_null(0.0)
+    )
+    moy = (pl.col("part") * pl.col("points")).sum().over("variable") / pl.col("part").sum().over("variable")
+    par_var = (
+        t.with_columns(moyenne=moy)
+        .group_by("variable", maintain_order=True)
+        .agg(
+            n_modalites=pl.len(),
+            note_max=pl.col("points").max(),
+            note_moyenne=pl.col("moyenne").first(),
+            sigma=(((pl.col("points") - pl.col("moyenne")) ** 2 * pl.col("part")).sum() / pl.col("part").sum()).sqrt(),
+        )
+    )
+    return par_var.with_columns(
+        CTR_pct=pl.col("note_max") / (total / 100.0),
+        q=pl.col("sigma") / pl.col("sigma").sum(),
+    ).sort("q", descending=True)
+
+
 def appliquer_grille(df: pl.DataFrame, grille: pl.DataFrame, regles: dict[str, dict]) -> pl.Series:
     """Score de chaque ligne : somme des points des classes de ses variables."""
     total = np.zeros(df.height)

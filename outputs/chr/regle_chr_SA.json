@@ -2,10 +2,9 @@
   "chr": {
     "type": "num",
     "bornes": [
-      596.0,
-      619.0,
-      630.0,
-      660.0
+      612.0,
+      633.0,
+      661.0
     ],
     "missing": null,
     "methode": "quantiles + regroupement"

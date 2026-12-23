@@ -2,10 +2,21 @@
   "solde_crediteur": {
     "type": "num",
     "bornes": [
-      0.0,
-      1600.0,
+      150.0,
       5500.0,
-      30000.0
+      8400.0,
+      26000.0
+    ],
+    "missing": null,
+    "methode": "xgb"
+  },
+  "MINSOLDE_PAR": {
+    "type": "num",
+    "bornes": [
+      -4000.0,
+      3700.0,
+      20000.0,
+      74000.0
     ],
     "missing": null,
     "methode": "quantiles"
@@ -19,41 +30,34 @@
     "missing": null,
     "methode": "quantiles"
   },
-  "MINSOLDE_PAR": {
+  "bilan": {
     "type": "num",
     "bornes": [
-      2700.0,
-      37000.0
+      0.0,
+      13.0
     ],
     "missing": null,
-    "methode": "arbre"
+    "methode": "quantiles"
   },
   "ARR_GDT": {
     "type": "num",
     "bornes": [
-      0.0,
-      29.0
+      1.1,
+      66.0
     ],
     "missing": null,
-    "methode": "quantiles"
-  },
-  "bilan": {
-    "type": "num",
-    "bornes": [
-      0.0
-    ],
-    "missing": null,
-    "methode": "quantiles"
+    "methode": "xgb"
   },
   "CRTAD_AG_NBJDE_BB": {
     "type": "num",
     "bornes": [
-      4.0,
-      21.0,
-      77.0
+      5.0,
+      15.0,
+      24.0,
+      75.0
     ],
     "missing": null,
-    "methode": "xgb"
+    "methode": "quantiles"
   },
   "CRTAE_AG_SLDEPA": {
     "type": "num",
@@ -83,10 +87,10 @@
     "type": "num",
     "bornes": [
       -1500.0,
-      -11.0
+      -38.0
     ],
     "missing": null,
-    "methode": "xgb"
+    "methode": "arbre"
   },
   "NBJ_ARR_SS": {
     "type": "num",
@@ -106,15 +110,6 @@
     "missing": null,
     "methode": "xgb"
   },
-  "SOLDE_EVOLUTION_T_vs_T4": {
-    "type": "num",
-    "bornes": [
-      -1.2,
-      -0.88
-    ],
-    "missing": "]-1.2 ; -0.88]",
-    "methode": "quantiles"
-  },
   "anciennete_jour_sain_M0": {
     "type": "num",
     "bornes": [
@@ -125,11 +120,22 @@
     "missing": null,
     "methode": "arbre"
   },
+  "SOLDE_EVOLUTION_T_vs_T4": {
+    "type": "num",
+    "bornes": [
+      -0.98,
+      -0.47
+    ],
+    "missing": "]-inf ; -0.98]",
+    "methode": "arbre"
+  },
   "NBJDE_RATIO_A_vs_A1": {
     "type": "num",
     "bornes": [
       0.076,
-      0.76
+      0.34,
+      0.59,
+      0.95
     ],
     "missing": null,
     "methode": "arbre"
@@ -137,27 +143,31 @@
   "RATIO_ECR": {
     "type": "num",
     "bornes": [
-      0.5,
-      0.99
+      0.23,
+      0.52,
+      0.94
     ],
-    "missing": "]0.5 ; 0.99]",
+    "missing": "]0.52 ; 0.94]",
+    "methode": "arbre"
+  },
+  "CRTAD_AG_NBJDE_BC": {
+    "type": "num",
+    "bornes": [
+      10.0,
+      30.0,
+      64.0
+    ],
+    "missing": null,
     "methode": "xgb"
   },
   "CRTAD_IND_0042": {
     "type": "num",
     "bornes": [
       8.5,
-      28.0
+      21.5,
+      28.5
     ],
     "missing": null,
-    "methode": "arbre"
-  },
-  "SOLDE_RATIO_T_vs_HIST": {
-    "type": "num",
-    "bornes": [
-      0.048
-    ],
-    "missing": "]-inf ; 0.048]",
     "methode": "arbre"
   },
   "PART_EPARGNE_DANS_AVOIRS": {
@@ -168,42 +178,21 @@
     "missing": null,
     "methode": "arbre"
   },
-  "CRTAD_AG_NBJDE_BC": {
+  "SOLDE_RATIO_T_vs_HIST": {
     "type": "num",
     "bornes": [
-      10.0,
-      64.0
+      0.048,
+      0.32
     ],
-    "missing": null,
+    "missing": "]-inf ; 0.048]",
     "methode": "arbre"
-  },
-  "ANCIENNETE_modif": {
-    "type": "num",
-    "bornes": [
-      39.0,
-      160.0,
-      390.0
-    ],
-    "missing": null,
-    "methode": "xgb"
-  },
-  "RATIO_LITIGES_vs_AVOIRS": {
-    "type": "num",
-    "bornes": [],
-    "missing": null,
-    "methode": "quantiles"
-  },
-  "RATIO_MOUV_AFF_SUR_EPARGNE": {
-    "type": "num",
-    "bornes": [],
-    "missing": null,
-    "methode": "quantiles"
   },
   "SOLDE_VOLATILITE_5T": {
     "type": "num",
     "bornes": [
       9100.0,
       31000.0,
+      61000.0,
       220000.0
     ],
     "missing": null,
@@ -212,46 +201,74 @@
   "SOLDE_PENTE_5T": {
     "type": "num",
     "bornes": [
-      4000.0,
-      36000.0
+      3500.0,
+      12000.0,
+      23000.0,
+      44000.0
     ],
     "missing": null,
-    "methode": "quantiles"
+    "methode": "arbre"
   },
   "SOLDE_PENTE_4T": {
     "type": "num",
     "bornes": [
       5900.0,
-      33000.0
+      14000.0,
+      33000.0,
+      90000.0
     ],
     "missing": null,
     "methode": "arbre"
+  },
+  "RATIO_LITIGES_vs_AVOIRS": {
+    "type": "num",
+    "bornes": [],
+    "missing": null,
+    "methode": "quantiles"
   },
   "SOLDE_PENTE_3T": {
     "type": "num",
     "bornes": [
-      23000.0
+      23000.0,
+      80000.0
     ],
     "missing": null,
     "methode": "arbre"
   },
+  "ANCIENNETE_modif": {
+    "type": "num",
+    "bornes": [
+      48.0,
+      170.0,
+      390.0
+    ],
+    "missing": null,
+    "methode": "arbre"
+  },
+  "RATIO_MOUV_AFF_SUR_EPARGNE": {
+    "type": "num",
+    "bornes": [],
+    "missing": null,
+    "methode": "quantiles"
+  },
   "SOLDE_EVOLUTION_T_vs_T1": {
     "type": "num",
     "bornes": [
-      -1.0,
-      -0.53
+      -0.92,
+      -0.43
     ],
-    "missing": "]-inf ; -1]",
-    "methode": "quantiles"
+    "missing": "]-inf ; -0.92]",
+    "methode": "xgb"
   },
   "CRTAD_AG_NBECR_B": {
     "type": "num",
     "bornes": [
-      13.0,
-      43.0
+      14.0,
+      36.0,
+      170.0
     ],
     "missing": null,
-    "methode": "quantiles"
+    "methode": "arbre"
   },
   "engagement": {
     "type": "num",
@@ -262,13 +279,19 @@
     "missing": null,
     "methode": "xgb"
   },
-  "CAUSE_SAIN_M0": {
+  "engagement_DAV": {
+    "type": "num",
+    "bornes": [
+      190.0
+    ],
+    "missing": null,
+    "methode": "arbre"
+  },
+  "CODITDBDF_PAR": {
     "type": "quali",
     "groupes": {
-      "eer": "G1",
-      "exception": "G2",
-      "fin de contagion": "G2",
-      "retour en sain": "G2"
+      "0000": "G1",
+      "0002": "G2"
     },
     "ordre": [
       "G1",
@@ -277,19 +300,13 @@
     "missing": null,
     "methode": "modalites"
   },
-  "engagement_DAV": {
-    "type": "num",
-    "bornes": [
-      199.91
-    ],
-    "missing": null,
-    "methode": "xgb"
-  },
-  "CODITDBDF_PAR": {
+  "CAUSE_SAIN_M0": {
     "type": "quali",
     "groupes": {
-      "0000": "G1",
-      "0002": "G2"
+      "eer": "G1",
+      "exception": "G2",
+      "fin de contagion": "G2",
+      "retour en sain": "G2"
     },
     "ordre": [
       "G1",
@@ -332,7 +349,9 @@
   },
   "nb_credit_perso": {
     "type": "num",
-    "bornes": [],
+    "bornes": [
+      0.0
+    ],
     "missing": null,
     "methode": "modalites"
   },
@@ -355,6 +374,7 @@
     "bornes": [
       0.0,
       1.0,
+      3.0,
       5.0
     ],
     "missing": "]0 ; 1]",
@@ -363,17 +383,18 @@
   "NBJ_ARR_MAX_12M": {
     "type": "num",
     "bornes": [
-      1.5,
+      1.0,
       14.0,
-      24.0
+      31.0
     ],
-    "missing": "]1.5 ; 14]",
-    "methode": "arbre"
+    "missing": "]1 ; 14]",
+    "methode": "xgb"
   },
   "NBJ_ARR_MAX_13_48M": {
     "type": "num",
     "bornes": [
       4.5,
+      16.0,
       24.0,
       110.0
     ],
@@ -401,6 +422,7 @@
     "bornes": [
       1.0,
       3.7,
+      9.7,
       19.0
     ],
     "missing": null,

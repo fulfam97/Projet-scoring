@@ -347,7 +347,7 @@ def retirer_bornes(regle: dict, a_retirer: list[float]) -> dict:
     methode = regle.get("methode") or "inconnue"
     nouvelle = regle | {"bornes": bornes,
                         "methode": methode if methode.endswith("+ regroupement") else f"{methode} + regroupement"}
-    if regle.get("missing"):
+    if regle.get("missing") and regle["missing"] in _libelles(anciennes):
         i = _libelles(anciennes).index(regle["missing"])
         haut = anciennes[i] if i < len(anciennes) else np.inf
         nouvelle["missing"] = _libelles(bornes)[int(np.searchsorted(np.asarray(bornes, dtype=float), haut, side="left"))]
@@ -667,8 +667,11 @@ def _fusion_paire(regle: dict, a: str, b: str) -> dict | None:
     if "missing" in (a, b):
         return regle | {"missing": b if a == "missing" else a}
     if regle["type"] == "quali":
-        return regle | {"groupes": {m: (a if g == b else g) for m, g in regle["groupes"].items()},
-                        "ordre": [g for g in regle["ordre"] if g != b]}
+        return regle | {
+            "groupes": {m: (a if g == b else g) for m, g in regle["groupes"].items()},
+            "ordre": [g for g in regle["ordre"] if g != b],
+            "missing": a if regle.get("missing") == b else regle.get("missing"),
+        }
     libelles = _libelles(regle["bornes"])
     i, j = sorted((libelles.index(a), libelles.index(b)))
     if j - i != 1:
@@ -699,9 +702,10 @@ def regrouper_non_significatives(df: pl.DataFrame, variables: list[str], regles:
             pv, v, k = cand[0]
             a, b = ordres[v][k], ordres[v][k + 1]
             nouvelle = _fusion_paire(regles[v], a, b)
+            a_change = nouvelle is not None and nouvelle != regles[v]
             journal.append({"variable": v, "modalite": b, "fusionnee_avec": a, "p_value": float(pv),
-                            "motif": "non significative", "fusion": nouvelle is not None})
-            if nouvelle is None:
+                            "motif": "non significative", "fusion": a_change})
+            if not a_change:
                 bloquees.add((v, b))
             else:
                 regles[v] = nouvelle
@@ -716,9 +720,10 @@ def regrouper_non_significatives(df: pl.DataFrame, variables: list[str], regles:
         c = np.concatenate([[0.0], coefs])
         k = next(i for i in range(len(c) - 1) if c[i + 1] < c[i])
         nouvelle = _fusionner_incoherence(regles[v], ordres[v], coefs)
+        a_change = nouvelle is not None and nouvelle != regles[v]
         journal.append({"variable": v, "modalite": ordres[v][k + 1], "fusionnee_avec": ordres[v][k], "p_value": None,
-                        "motif": "coefficients non monotones", "fusion": nouvelle is not None})
-        if nouvelle is None:
+                        "motif": "coefficients non monotones", "fusion": a_change})
+        if not a_change:
             incoherentes.add(v)
         else:
             regles[v] = nouvelle
@@ -734,23 +739,11 @@ def regrouper_non_significatives(df: pl.DataFrame, variables: list[str], regles:
 def _fusionner_incoherence(regle: dict, ordre: list[str], coefs: np.ndarray) -> dict | None:
     """Une étape de regroupement (5.1) : première paire de classes, dans l'ordre de risque, dont le coefficient
     décroît ; les deux classes sont fusionnées. None si impossible (classes non contiguës d'une numérique)."""
-    from utils.binning import _libelles
-
     c = np.concatenate([[0.0], coefs])                # la référence vaut 0
     k = next((i for i in range(len(c) - 1) if c[i + 1] < c[i]), None)
     if k is None:
         return None
-    a, b = ordre[k], ordre[k + 1]
-    if "missing" in (a, b):                           # manquant rattaché à la classe voisine
-        return regle | {"missing": b if a == "missing" else a}
-    if regle["type"] == "quali":
-        return regle | {"groupes": {m: (a if g == b else g) for m, g in regle["groupes"].items()},
-                        "ordre": [g for g in regle["ordre"] if g != b]}
-    libelles = _libelles(regle["bornes"])
-    i, j = sorted((libelles.index(a), libelles.index(b)))
-    if j - i != 1:
-        return None
-    return retirer_bornes(regle, [regle["bornes"][i]])
+    return _fusion_paire(regle, ordre[k], ordre[k + 1])
 
 
 def stepwise_guide(fit: pl.DataFrame, valid: pl.DataFrame, retenues: list[str], candidates: list[str],
@@ -790,7 +783,7 @@ def stepwise_guide(fit: pl.DataFrame, valid: pl.DataFrame, retenues: list[str], 
                 break
             if not coh[v] and n_fusions < max_fusions:
                 nouvelle = _fusionner_incoherence(regle, ordres[v], np.asarray(res.params)[1:][groupes[v]])
-                if nouvelle is not None:
+                if nouvelle is not None and nouvelle != regle:
                     regle, n_fusions = nouvelle, n_fusions + 1
                     continue
             motif = "coefficients incohérents : " + ", ".join(k for k, ok in coh.items() if not ok)

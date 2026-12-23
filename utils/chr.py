@@ -153,25 +153,26 @@ def stabilite_chr(df: pl.DataFrame, score: str, target: str, date: str, regle: d
 
 
 def perte_information(df: pl.DataFrame, score: str, target: str, regle: dict) -> dict:
-    """Perte d'information de la mise en classes (7.6) : Gini et AUC-PR du score continu contre ceux des CHR
-    (chaque client reçoit le taux de défaut de sa classe)."""
-    from sklearn.metrics import average_precision_score, roc_auc_score
+    """Perte d'information de la mise en classes (7.6) : Gini, KS et AUC-PR du score continu contre ceux des CHR
+    ordonnées par leur rang figé dans la règle (sans utiliser les taux observés de `df`)."""
+    from sklearn.metrics import average_precision_score, roc_auc_score, roc_curve
 
     y = df[target].to_numpy()
-    t = table_chr(df, score, target, regle)
-    taux = appliquer_regle(df, score, regle)["classe"].replace_strict(
-        dict(zip(t["intervalle_score"], t["taux_defaut"])), return_dtype=pl.Float64).to_numpy()
-    s_neg = -df[score].to_numpy()
+    rang_chr = -appliquer_regle(df, score, regle)["ordre"].to_numpy().astype(float)
+    s_neg = -df[score].to_numpy().astype(float)
     pi = float(y.mean())
     g_score = 2 * roc_auc_score(y, s_neg) - 1
-    g_chr = 2 * roc_auc_score(y, taux) - 1
+    g_chr = 2 * roc_auc_score(y, rang_chr) - 1
+    fpr_s, tpr_s, _ = roc_curve(y, s_neg)
+    fpr_c, tpr_c, _ = roc_curve(y, rang_chr)
     pr_score = float(average_precision_score(y, s_neg))
-    pr_chr = float(average_precision_score(y, taux))
+    pr_chr = float(average_precision_score(y, rang_chr))
     prn_score = (pr_score - pi) / (1 - pi) if pi < 1 else float("nan")
     prn_chr = (pr_chr - pi) / (1 - pi) if pi < 1 else float("nan")
     return {
         "taux_defaut": pi,
         "gini_score": float(g_score), "gini_chr": float(g_chr), "perte_points": float(100 * (g_score - g_chr)),
+        "ks_score": float(np.max(tpr_s - fpr_s)), "ks_chr": float(np.max(tpr_c - fpr_c)),
         "auc_pr_score": pr_score, "auc_pr_chr": pr_chr, "perte_auc_pr_pts": float(100 * (pr_score - pr_chr)),
         "auc_pr_norm_score": prn_score, "auc_pr_norm_chr": prn_chr,
     }
@@ -203,13 +204,36 @@ def chr_optbinning(df: pl.DataFrame, score: str, target: str, part_min: float = 
 
 
 def regles_chr_respectees(df: pl.DataFrame, score: str, target: str, date: str, regle: dict,
-                          part_min: float = 0.05, defauts_min: int = 20, ecart_min: float = 0.3) -> bool:
-    """Contrôle des règles de construction (7.1-7.2) : chaque classe a au moins part_min de la population et
-    defauts_min défauts, et deux classes voisines diffèrent d'au moins ecart_min en risque chaque mois."""
-    t = table_chr(df, score, target, regle)
+                          part_min: float = 0.05, defauts_min: int = 20, ecart_min: float = 0.3,
+                          psi_max: float = 0.1, alpha: float = 0.05, n_boot: int = 5000,
+                          seed: int = 0) -> bool:
+    """Contrôle des règles de construction des CHR sur l'apprentissage (7.1–7.4) :
+    - au moins 2 classes, chacune d'au moins part_min de la population et defauts_min défauts ;
+    - taux global strictement croissant avec la CHR et écart relatif R_k = (τ_k − τ_{k-1}) / τ_{k-1} >= ecart_min ;
+    - borne basse de l'IC à 95 % retenu de R_k >= ecart_min (méthode delta, ou bootstrap reproductible si
+      min(d_{k-1}, d_k) < 30, comme dans `table_chr_ecarts`, cours 7.2.1 & 7.4) ;
+    - absence d'inversion mensuelle de l'ordre des classes (ecart_min_suivante >= 0 chaque mois, 7.2.1) ;
+    - stabilité mensuelle en volume (PSI < psi_max, 7.2.2)."""
+    t = table_chr(df, score, target, regle).sort("chr")
+    if t.height < 2:
+        return False
+    if not bool((t["part_population"] >= part_min).all() and (t["n_defaut"] >= defauts_min).all()):
+        return False
+    taux = t["taux_defaut"].to_numpy()
+    if (taux[:-1] <= 0).any() or ((taux[1:] - taux[:-1]) / taux[:-1] < ecart_min).any():
+        return False
+    rows = t.select("n", "n_defaut").rows()
+    for k, ((na, da), (nb, db)) in enumerate(zip(rows[:-1], rows[1:])):
+        if min(da, db) < 30:
+            ic_bas, _ = ecart_relatif_bootstrap(int(na), int(da), int(nb), int(db), alpha=alpha,
+                                                n_boot=n_boot, seed=seed + k)
+        else:
+            _, ic_bas, _ = ecart_relatif_ic(int(na), int(da), int(nb), int(db), alpha=alpha)
+        if not np.isfinite(ic_bas) or ic_bas < ecart_min:
+            return False
     stab = stabilite_regle(df, score, target, date, regle)["ecart_min_suivante"].drop_nulls().drop_nans()
-    return bool((t["part_population"] >= part_min).all() and (t["n_defaut"] >= defauts_min).all()
-                and (stab.len() == 0 or stab.min() >= ecart_min))
+    psi = psi_mensuel(df, score, regle, date)
+    return bool((stab.len() == 0 or stab.min() >= 0.0) and psi < psi_max)
 
 
 def profil_faux_bons(df: pl.DataFrame, target: str, chr_col: str, classes_bonnes: list[int],
@@ -292,25 +316,51 @@ def ecart_relatif_ic(n_a: int, d_a: int, n_b: int, d_b: int, alpha: float = 0.05
     return float(r), float(r - z * sigma), float(r + z * sigma)
 
 
+def ecart_relatif_bootstrap(n_a: int, d_a: int, n_b: int, d_b: int, alpha: float = 0.05,
+                            n_boot: int = 5000, seed: int = 0) -> tuple[float, float]:
+    """IC (1 - alpha) par bootstrap de R_k = τ_b / τ_a − 1 (rééchantillonnage des individus au sein de chaque CHR,
+    recommandé par la remarque du cours 7.2.1 lorsque min(d_a, d_b) < 30 fragilise la méthode delta)."""
+    if n_a <= 0 or n_b <= 0 or d_a == 0 or d_b == 0:
+        return float("nan"), float("nan")
+    rng = np.random.default_rng(seed)
+    ta = rng.binomial(n_a, d_a / n_a, size=n_boot) / n_a
+    tb = rng.binomial(n_b, d_b / n_b, size=n_boot) / n_b
+    with np.errstate(divide="ignore", invalid="ignore"):
+        r_boot = np.where(ta > 0, tb / ta - 1.0, np.where(tb > 0, np.inf, 0.0))
+    q_bas, q_haut = np.quantile(r_boot, [alpha / 2, 1 - alpha / 2])
+    return float(q_bas), float(q_haut)
+
+
 def table_chr_ecarts(df: pl.DataFrame, chr_col: str, target: str, seuil: float = 0.30, alpha: float = 0.05,
-              points: str | None = None) -> pl.DataFrame:
-    """Effectif, part, défauts, taux de défaut par CHR, écart relatif R_k avec la CHR précédente (moins risquée)
-    et son IC (7.4). Avec `points`, ajoute les bornes de score observées de chaque classe."""
+                     points: str | None = None, n_boot: int = 5000, seed: int = 0) -> pl.DataFrame:
+    """Effectif, part, défauts, taux de défaut par CHR, écart relatif R_k = τ_k / τ_{k-1} − 1 avec son IC par
+    méthode delta et par bootstrap intra-CHR (cours 7.2.1 et 7.4 ; bootstrap retenu si < 30 défauts)."""
     agg = [pl.len().alias("n"), pl.col(target).sum().alias("n_defaut")]
     if points:
         agg += [pl.col(points).min().alias("points_min"), pl.col(points).max().alias("points_max")]
     t = (df.group_by(chr_col).agg(agg).sort(chr_col)
          .with_columns(part=pl.col("n") / pl.col("n").sum(), taux_defaut=pl.col("n_defaut") / pl.col("n")))
-    r, bas, haut = [None], [None], [None]
+    r, bas, haut, b_bas, b_haut, meth_ic = [None], [None], [None], [None], [None], [None]
     rows = t.select("n", "n_defaut").rows()
-    for (na, da), (nb, db) in zip(rows[:-1], rows[1:]):
+    for k, ((na, da), (nb, db)) in enumerate(zip(rows[:-1], rows[1:])):
         x = ecart_relatif_ic(na, da, nb, db, alpha)
+        xb = ecart_relatif_bootstrap(na, da, nb, db, alpha, n_boot=n_boot, seed=seed + k)
         r.append(x[0]); bas.append(x[1]); haut.append(x[2])
-    t = t.with_columns(R=pl.Series(r, dtype=pl.Float64), R_ic_bas=pl.Series(bas, dtype=pl.Float64),
-                       R_ic_haut=pl.Series(haut, dtype=pl.Float64))
+        b_bas.append(xb[0]); b_haut.append(xb[1])
+        meth_ic.append("bootstrap (<30 déf.)" if min(da, db) < 30 else "delta")
+    t = t.with_columns(
+        R=pl.Series(r, dtype=pl.Float64),
+        R_ic_bas=pl.Series(bas, dtype=pl.Float64),
+        R_ic_haut=pl.Series(haut, dtype=pl.Float64),
+        R_boot_bas=pl.Series(b_bas, dtype=pl.Float64),
+        R_boot_haut=pl.Series(b_haut, dtype=pl.Float64),
+        methode_ic=pl.Series(meth_ic, dtype=pl.String),
+    )
+    ic_retenu_bas = pl.when(pl.col("methode_ic") == "delta").then(pl.col("R_ic_bas")).otherwise(pl.col("R_boot_bas"))
     return t.with_columns(
         ecart_ok=pl.when(pl.col("R").is_null()).then(None).otherwise(pl.col("R") >= seuil),
         ecart_ic_ok=pl.when(pl.col("R").is_null()).then(None).otherwise(pl.col("R_ic_bas").fill_nan(-1) >= seuil),
+        ecart_ic_retenu_ok=pl.when(pl.col("R").is_null()).then(None).otherwise(ic_retenu_bas.fill_nan(-1) >= seuil),
     ).rename({chr_col: "CHR"})
 
 
@@ -325,7 +375,7 @@ def _stats_chaine(chaine: list[dict]) -> list[float]:
 def construire_chr(points, y, n_fin: int = 20, seuil: float = 0.30, critere: str = "ponctuel",
                    min_defauts: int = 5, min_part: float = 0.02, alpha: float = 0.05,
                    max_classes: int | None = None, max_part: float | None = None,
-                   periodes=None) -> tuple[list[float], pl.DataFrame]:
+                   periodes=None, n_boot: int = 5000, seed: int = 0) -> tuple[list[float], pl.DataFrame]:
     """Démarche du cours 7.1.3 sur l'apprentissage :
     1. découpage fin en n_fin quantiles du score (bornes sur les valeurs observées : aucun palier coupé) ;
     2. fusions successives de deux classes adjacentes, une à la fois, par ordre de priorité :
@@ -358,8 +408,13 @@ def construire_chr(points, y, n_fin: int = 20, seuil: float = 0.30, critere: str
     n_tot = len(pts)
     journal = []
 
-    def ecart(a, b):
-        return ecart_relatif_ic(a["n"], a["d"], b["n"], b["d"], alpha)
+    def ecart(a, b, idx: int = 0):
+        r_p, ic_bas, ic_haut = ecart_relatif_ic(a["n"], a["d"], b["n"], b["d"], alpha)
+        if critere == "ic" and min(a["d"], b["d"]) < 30:
+            b_bas, b_haut = ecart_relatif_bootstrap(a["n"], a["d"], b["n"], b["d"], alpha,
+                                                    n_boot=n_boot, seed=seed + idx)
+            return r_p, b_bas, b_haut
+        return r_p, ic_bas, ic_haut
 
     def ecart_mois(a, b):
         """Pire écart relatif mensuel (b plus risquée que a), taux lissés ; +inf sans périodes."""
@@ -376,10 +431,10 @@ def construire_chr(points, y, n_fin: int = 20, seuil: float = 0.30, critere: str
         petites = [i for i, g in enumerate(chaine) if (g["n"] < min_part * n_tot or g["d"] < min_defauts)
                    and any(0 <= k < len(chaine) - 1 and fusion_permise(k) for k in (i - 1, i))]
         paires = [k for k in range(len(chaine) - 1) if fusion_permise(k)]
-        r = {k: ecart(chaine[k], chaine[k + 1]) for k in paires}
+        r = {k: ecart(chaine[k], chaine[k + 1], k) for k in paires}
         cle = {k: (r[k][0] if critere == "ponctuel" else r[k][1]) for k in paires}
         cle = {k: (-np.inf if np.isnan(v) else v) for k, v in cle.items()}
-        cle = {k: min(v, ecart_mois(chaine[k], chaine[k + 1])) for k, v in cle.items()}
+        em = {k: ecart_mois(chaine[k], chaine[k + 1]) for k in paires}
         if petites:
             i = min(petites, key=lambda k: chaine[k]["n"])
             voisins = [k for k in (i - 1, i + 1) if 0 <= k < len(chaine) and fusion_permise(min(i, k))]
@@ -387,17 +442,20 @@ def construire_chr(points, y, n_fin: int = 20, seuil: float = 0.30, critere: str
             motif = "effectif ou nombre de défauts insuffisant"
         else:
             rompues = [k for k in paires if tdr[k + 1] <= tdr[k]]
+            croisements = [k for k in paires if em[k] < 0.0]
             faibles = [k for k in paires if cle[k] < seuil]
             trop = paires if max_classes and len(chaine) > max_classes else []
             if rompues:
-                cand, motif = rompues, "rupture de monotonie"
+                cand, motif, crit = rompues, "rupture de monotonie", cle
+            elif croisements:
+                cand, motif, crit = croisements, "inversion mensuelle", em
             elif faibles:
-                cand, motif = faibles, f"écart relatif < {seuil:.0%}" + (" (borne basse de l'IC)" if critere == "ic" else "")
+                cand, motif, crit = faibles, f"écart relatif < {seuil:.0%}" + (" (borne basse de l'IC)" if critere == "ic" else ""), cle
             elif trop:
-                cand, motif = trop, f"plus de {max_classes} classes"
+                cand, motif, crit = trop, f"plus de {max_classes} classes", cle
             else:
                 break
-            i = min(cand, key=lambda k: cle[k])
+            i = min(cand, key=lambda k: crit[k])
             j = i + 1
         i, j = min(i, j), max(i, j)
         a, b = chaine[i], chaine[j]

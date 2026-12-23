@@ -2,11 +2,11 @@
   "chr": {
     "type": "num",
     "bornes": [
-      603.5,
-      635.5,
-      676.5
+      597.5,
+      637.5,
+      661.0
     ],
     "missing": null,
-    "methode": "optbinning défauts≥10"
+    "methode": "jenks + regroupement"
   }
 }
